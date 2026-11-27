@@ -49,6 +49,12 @@ export function MiniCalendar({ selected, weekStartsOn, events, tasks, items = []
   // A December/January grid spans two years.
   const holidays = useHolidays([Number(cells[0].iso.slice(0, 4)), Number(cells[41].iso.slice(0, 4))])
 
+  // Compact view: the month's holidays listed under the grid, since the small cells only turn red.
+  const monthHolidays = [...holidays.entries()]
+    .filter(([iso]) => iso.startsWith(cursor))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([iso, list]) => [iso, list.map((holiday) => holiday.name).join(', ')] as const)
+
   const shift = (amount: number) => {
     const [year, month] = cursor.split('-').map(Number)
     const next = new Date(year, month - 1 + amount, 1)
@@ -134,6 +140,18 @@ export function MiniCalendar({ selected, weekStartsOn, events, tasks, items = []
               )
             })}
           </div>
+          {monthHolidays.length ? (
+            <ul data-calendar-holidays className="mt-2 space-y-0.5 text-xs">
+              {monthHolidays.map(([iso, names]) => (
+                <li key={iso} className="flex gap-2">
+                  <button type="button" className="cal-holiday flex min-w-0 gap-2 text-left hover:underline" onClick={() => onSelect(iso)}>
+                    <span className="shrink-0 tabular-nums">{Number(iso.slice(8))}일</span>
+                    <span className="truncate">{names}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </>
       )}
     </div>

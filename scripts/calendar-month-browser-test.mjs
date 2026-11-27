@@ -135,6 +135,7 @@ try {
   assert.equal(await evaluate(`document.querySelector('[aria-label="2026-11-05"]').dataset.hasEvent`), 'true', 'dot on recurring day')
   assert.equal(await evaluate(`document.querySelector('[aria-label="2026-10-03"]').dataset.holiday`), 'true', 'holiday marked in simple view')
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('[aria-label="2026-10-03"]')).color`), 'rgb(220, 38, 38)', 'holiday red in simple view')
+  assert.deepEqual(await evaluate('[...document.querySelectorAll("[data-calendar-holidays] li")].map(li => [...li.querySelectorAll("span")].map(s => s.textContent).join(" "))'),['3일 개천절', '5일 대체공휴일', '9일 한글날'], 'simple view lists the month holiday names')
   await mkdir(shots, { recursive: true })
   { const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); await writeFile(join(shots, 'simple-1440.png'), Buffer.from(shot.data, 'base64')) }
 
@@ -277,6 +278,25 @@ try {
   // 7. Back to the simple view.
   await setView('간단 보기')
   await wait(`!document.querySelector("[data-calendar-view=detailed]") && document.querySelector('[aria-label="2026-10-29"]')?.dataset.hasEvent === 'true'`, 'simple view restored')
+
+  // 8. Phone month grid: holiday names under the red date, and in the day sheet header.
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  await navigate(base + '/schedule')
+  const mcell = iso => `document.querySelector('.mcal-cell[data-calendar-cell="${iso}"]')`
+  await wait(`!!${mcell('2026-10-09')}`, 'phone month grid')
+  assert.equal(await evaluate(`${mcell('2026-10-09')}.querySelector('.mcal-hol').textContent`), '한글날', 'phone grid shows holiday name')
+  assert.equal(await evaluate(`${mcell('2026-10-05')}.querySelector('.mcal-hol').textContent`), '대체공휴일')
+  assert.equal(await evaluate(`getComputedStyle(${mcell('2026-10-09')}.querySelector('.mcal-hol')).color`), 'rgb(220, 38, 38)', 'phone holiday name red')
+  assert.equal(await evaluate(`${mcell('2026-10-08')}.querySelector('.mcal-hol').textContent`), '', 'same-week cells keep an empty name line for alignment')
+  assert.equal(await evaluate(`!!${mcell('2026-10-29')}.querySelector('.mcal-hol')`), false, 'weeks without holidays add no line')
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'no horizontal scroll at 390')
+  { const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(join(shots, 'phone-holidays-390.png'), Buffer.from(shot.data, 'base64')) }
+  await evaluate(`${mcell('2026-10-09')}.click()`)
+  await wait('!!document.querySelector("[data-sheet-holiday]")', 'day sheet holiday tag')
+  assert.equal(await evaluate('document.querySelector("[data-sheet-holiday]").textContent'), '한글날', 'day sheet shows holiday name')
+  await pause(400)
+  { const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(join(shots, 'phone-holiday-sheet-390.png'), Buffer.from(shot.data, 'base64')) }
 
   assert.equal(errors.length, 0, errors.join('\n'))
   console.log('PASS: simple/detailed toggle, sorted + deduped entries, filled all-day labels with readable text, timed/task tint + left mark, joined multi-day bars across days and week rows, whole-cell click + hover/selected styles, "+N개" selects the day, no summary panel, holidays (red labels, synced copies hidden, cached across years, uncached year still renders items), whole-entry detail modal, 390/768/1440 layout without horizontal scroll.')

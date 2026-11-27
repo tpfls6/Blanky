@@ -276,7 +276,7 @@ export function MobileCalendarHome({ items, categories, selected, today, weekSta
         onClickCapture={(event) => { if (dragged.current) { dragged.current = false; event.preventDefault(); event.stopPropagation() } }}>
         <div className="mcal-handle" aria-hidden="true" />
         <div className="mcal-sheet-head">
-          <h2>{sheetTitle}{selected === today ? <span className="mcal-tag">{t('today')}</span> : null}</h2>
+          <h2>{sheetTitle}{selected === today ? <span className="mcal-tag">{t('today')}</span> : null}{holidays.get(selected) ? <span className="mcal-hol-tag cal-holiday" data-sheet-holiday>{holidays.get(selected)?.map((holiday) => holiday.name).join(', ')}</span> : null}</h2>
           <div className="mcal-seg" role="group" aria-label={t('schedule.mobile.viewMode')}>
             {(['list', 'timeline'] as const).map((mode) => <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)}>{t(`schedule.mobile.${mode}`)}</button>)}
           </div>
