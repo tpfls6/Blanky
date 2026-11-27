@@ -1,5 +1,5 @@
-import { ChevronDown, PenLine, Plus, Search, Sparkles, SquareCheckBig, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, PenLine, Plus, Search, Sparkles, SquareCheckBig, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { MobileCalendarBar } from '../../../components/calendars/MobileCalendarBar.tsx'
 import { NotificationBell } from '../../../components/calendars/NotificationBell.tsx'
 import { showStatusToast } from '../../../components/layout/statusToast.ts'
@@ -31,12 +31,21 @@ const DRAG_LOCK = 8
 /** A flick faster than this (px/ms) moves one snap regardless of where the drag ends. */
 const FLICK = 0.45
 const SWIPE = 50
+/** Wide layout: week rows are clamp(96px, 13vh, 128px) tall and one entry row (16px + 2px gap) is taller than on phones. */
+const WIDE_ROW = { min: 96, vh: 0.13, max: 128 }
+const WIDE_PITCH = 18
+/** Wide layout arrow keys: days moved per key in the month grid. */
+const KEY_STEP: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
+
+/** Day panel modes; tasks and summary exist only in the wide layout. */
+type PanelView = DayView | 'tasks' | 'summary'
 
 /**
  * Phone schedule home, laid out like a calendar app: one-line header, a month grid filling the screen,
  * a day sheet with two snaps (half / full) and an add button with quick add and manual add.
+ * `wide` (desktop) lays the same pieces out in two columns: the month grid and a fixed day panel.
  */
-export function MobileCalendarHome({ items, categories, selected, today, weekStartsOn, extra, onSelect, onOpen, onNew }: {
+export function MobileCalendarHome({ items, categories, selected, today, weekStartsOn, extra, wide = false, panels, onSelect, onOpen, onNew }: {
   items: WorkItem[]
   categories: WorkspaceCategory[]
   selected: string
@@ -44,6 +53,10 @@ export function MobileCalendarHome({ items, categories, selected, today, weekSta
   weekStartsOn: 0 | 1
   /** Page blocks shown under the day list (headings, notes, category summary, first-run examples). */
   extra?: ReactNode
+  /** Desktop: two columns (month grid | day panel), no sheet snaps, mouse and keyboard month navigation. */
+  wide?: boolean
+  /** Wide layout panel views supplied by the page: the desktop timeline, task folders and category summary. */
+  panels?: Partial<Record<Exclude<PanelView, 'list'>, ReactNode>>
   onSelect: (iso: string) => void
   onOpen: (item: WorkItem) => void
   /** Starts a new draft on the selected day; `hour` presets a timed event. */
@@ -56,7 +69,7 @@ export function MobileCalendarHome({ items, categories, selected, today, weekSta
   const body = useRef<HTMLDivElement>(null)
   const [month, setMonth] = useState(() => selected.slice(0, 7))
   const [snap, setSnapState] = useState<Snap>('closed')
-  const [view, setView] = useState<DayView>('list')
+  const [view, setView] = useState<PanelView>('list')
   const [slide, setSlide] = useState<{ dir: 'left' | 'right'; key: number } | null>(null)
   const [picker, setPicker] = useState<Date | null>(null)
   const [dial, setDial] = useState(false)
@@ -75,6 +88,8 @@ export function MobileCalendarHome({ items, categories, selected, today, weekSta
   const avail = Math.max(0, height - HEAD - WEEK)
   // Full covers the weekday row and grid, up to just below the header.
   const sizes: Record<Snap, number> = { closed: 0, half: Math.round(avail * 0.5), full: Math.max(0, height - HEAD) }
+  // `height` tracks window resizes too, so this follows the viewport height.
+  const wideRow = height ? Math.round(Math.min(WIDE_ROW.max, Math.max(WIDE_ROW.min, window.innerHeight * WIDE_ROW.vh))) : WIDE_ROW.max
 
   const cells = useMemo(() => {
     const [year, monthIndex] = month.split('-').map(Number)
@@ -108,7 +123,7 @@ export function MobileCalendarHome({ items, categories, selected, today, weekSta
     const target = iso.slice(0, 7)
     if (target !== month) { animate(target > month ? 'left' : 'right'); setMonth(target) }
     onSelect(iso)
-    if (open && snap === 'closed') setSnap('half')
+    if (open && snap === 'closed' && !wide) setSnap('half')
   }
   const go = (delta: number) => {
     const [year, monthIndex] = month.split('-').map(Number)
@@ -117,14 +132,18 @@ export function MobileCalendarHome({ items, categories, selected, today, weekSta
     setMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`)
   }
   const pick = (iso: string) => {
-    if (iso === selected && snap !== 'closed') { setSnap('closed'); return }
+    if (!wide && iso === selected && snap !== 'closed') { setSnap('closed'); return }
     jump(iso, true)
   }
 
   // Month swipe on the grid; the click a swipe ends with is ignored.
   const press = useRef<{ x: number; y: number } | null>(null)
   const swiped = useRef(false)
-  const onGridDown = (event: ReactPointerEvent) => { press.current = { x: event.clientX, y: event.clientY }; swiped.current = false }
+  const onGridDown = (event: ReactPointerEvent) => {
+    // Wide layout: swipe with touch or pen only, so a mouse press never turns the month.
+    if (wide && event.pointerType === 'mouse') return
+    press.current = { x: event.clientX, y: event.clientY }; swiped.current = false
+  }
   const onGridUp = (event: ReactPointerEvent) => {
     const start = press.current
     press.current = null
@@ -191,6 +210,35 @@ export function MobileCalendarHome({ items, categories, selected, today, weekSta
     setSnap(next)
   }
 
+  // Wide layout keyboard: arrows move the selected day (and month), Enter moves focus into the day panel.
+  const focusDay = useRef<string | null>(null)
+  const onGridKey = (event: ReactKeyboardEvent) => {
+    if (!wide) return
+    const iso = (event.target as HTMLElement).closest<HTMLElement>('[data-calendar-cell]')?.dataset.calendarCell
+    if (!iso) return
+    if (event.key === 'Enter') { window.requestAnimationFrame(() => sheetRef.current?.focus()); return }
+    const step = KEY_STEP[event.key]
+    if (!step || event.altKey || event.ctrlKey || event.metaKey) return
+    event.preventDefault()
+    const next = formatISODate(addDays(parseISODate(iso), step))
+    focusDay.current = next
+    jump(next, false)
+  }
+  useEffect(() => {
+    if (!focusDay.current) return
+    root.current?.querySelector<HTMLElement>(`[data-calendar-cell="${focusDay.current}"]`)?.focus()
+    focusDay.current = null
+  })
+  const onDropDay = (iso: string, id: string) => {
+    const item = items.find((entry) => entry.id === id)
+    // A series' date is its anchor; dropping never moves the whole series.
+    if (!item || item.kind !== 'task' || isRecurring(item)) return
+    jump(iso, false)
+    if (item.date === iso && !item.undated) return
+    const day = parseISODate(iso)
+    saveTask(item, { ...item, date: iso, undated: false }, t('schedule.mobile.doneOnDay', { title: item.title, date: t('schedule.mobile.sheetTitle', { month: day.getMonth() + 1, day: day.getDate(), weekday: t(`schedule.mobile.dowLong.${day.getDay()}`) }) }))
+  }
+
   // Each open layer owns a history entry, so the phone's Back closes the top one only.
   useEffect(clearStaleLayer, [])
   useBackLayer(snap !== 'closed', () => setSnap('closed'))
@@ -248,13 +296,19 @@ export function MobileCalendarHome({ items, categories, selected, today, weekSta
   const sheetTitle = t('schedule.mobile.sheetTitle', { month: date.getMonth() + 1, day: date.getDate(), weekday: t(`schedule.mobile.dowLong.${date.getDay()}`) })
 
   return (
-    <div ref={root} className="mcal" data-schedule-mobile data-snap={snap} style={{ '--mcal-sheet': `${sizes[snap]}px` } as CSSProperties}>
+    <div ref={root} className={wide ? 'mcal mcal-wide' : 'mcal'} data-schedule-mobile={wide ? undefined : ''} data-schedule-wide={wide ? '' : undefined} data-snap={snap}
+      style={{ '--mcal-sheet': `${sizes[snap]}px`, ...(wide ? { '--mcal-row': `${wideRow}px` } : {}) } as CSSProperties}>
       <header className="mcal-head mobile-tab-header" data-theme-slot="page-header">
-        <MobileMoreLink />
+        {wide ? null : <MobileMoreLink />}
+        {wide ? <button type="button" className="mcal-ib" data-month-step="prev" aria-label={t('schedule.mobile.prevMonth')} onClick={() => go(-1)}><ChevronLeft aria-hidden="true" className="size-5" /></button> : null}
         <button type="button" className="mcal-ym mobile-tab-title" aria-expanded={picker !== null} aria-haspopup="dialog" aria-label={t('schedule.mobile.monthPicker', { year, month: Number(monthNumber) })}
           onClick={() => setPicker(picker ? null : selected.slice(0, 7) === month ? parseISODate(selected) : parseISODate(`${month}-01`))}>
           <span aria-hidden="true">{year}.{monthNumber}</span><ChevronDown aria-hidden="true" className="size-4.5" strokeWidth={2.4} />
         </button>
+        {wide ? <>
+          <button type="button" className="mcal-ib" data-month-step="next" aria-label={t('schedule.mobile.nextMonth')} onClick={() => go(1)}><ChevronRight aria-hidden="true" className="size-5" /></button>
+          <button type="button" className="mcal-today" data-go-today onClick={() => jump(today, false)}>{t('today')}</button>
+        </> : null}
         <button type="button" className="mcal-ib" data-open-tasks aria-label={due ? t('schedule.mobile.tasksBadge', { count: due }) : t('schedule.mobile.tasks')} onClick={() => setPage('tasks')}>
           <SquareCheckBig aria-hidden="true" className="size-5.5" strokeWidth={1.8} />
           {due ? <span className="mcal-badge" aria-hidden="true">{due > 99 ? '99+' : due}</span> : null}
@@ -266,26 +320,29 @@ export function MobileCalendarHome({ items, categories, selected, today, weekSta
       <div className="mcal-week" aria-hidden="true">
         {labels.map((dow) => <span key={dow} className={dow === 0 ? 'cal-holiday' : dow === 6 ? 'mcal-sat' : ''}>{t(`schedule.mobile.dow.${dow}`)}</span>)}
       </div>
-      <div className="contents" onPointerDown={onGridDown} onPointerUp={onGridUp} onPointerCancel={() => { press.current = null }}
+      <div className="contents" onPointerDown={onGridDown} onPointerUp={onGridUp} onPointerCancel={() => { press.current = null }} onKeyDown={onGridKey}
         onClickCapture={(event) => { if (swiped.current) { swiped.current = false; event.stopPropagation() } }}>
-        <MonthGrid key={slide?.key ?? 0} cells={cells} items={items} categories={categories} holidays={holidays} selected={selected} today={today} slide={slide?.dir ?? null} rowHeight={avail / (cells.length / 7)} onPick={pick} />
+        <MonthGrid key={slide?.key ?? 0} cells={cells} items={items} categories={categories} holidays={holidays} selected={selected} today={today} slide={slide?.dir ?? null}
+          rowHeight={wide ? wideRow : avail / (cells.length / 7)} entryPitch={wide ? WIDE_PITCH : undefined} onPick={pick} onDropItem={wide ? onDropDay : undefined} />
       </div>
 
-      <section ref={sheetRef} className="mcal-sheet" data-theme-slot={snap === 'closed' ? undefined : 'modal'} aria-label={sheetTitle} inert={snap === 'closed'} data-day-sheet
+      <section ref={sheetRef} className="mcal-sheet" data-theme-slot={snap === 'closed' ? undefined : 'modal'} aria-label={sheetTitle} inert={!wide && snap === 'closed'} tabIndex={wide ? -1 : undefined} data-day-sheet
         onPointerDown={onSheetDown} onPointerMove={onSheetMove} onPointerUp={onSheetUp} onPointerCancel={onSheetUp}
         onClickCapture={(event) => { if (dragged.current) { dragged.current = false; event.preventDefault(); event.stopPropagation() } }}>
         <div className="mcal-handle" aria-hidden="true" />
         <div className="mcal-sheet-head">
           <h2>{sheetTitle}{selected === today ? <span className="mcal-tag">{t('today')}</span> : null}{holidays.get(selected) ? <span className="mcal-hol-tag cal-holiday" data-sheet-holiday>{holidays.get(selected)?.map((holiday) => holiday.name).join(', ')}</span> : null}</h2>
           <div className="mcal-seg" role="group" aria-label={t('schedule.mobile.viewMode')}>
-            {(['list', 'timeline'] as const).map((mode) => <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)}>{t(`schedule.mobile.${mode}`)}</button>)}
+            {(wide ? ['list', 'timeline', 'tasks', 'summary'] as const : ['list', 'timeline'] as const).map((mode) => <button key={mode} type="button" data-panel-view={mode} aria-pressed={view === mode} onClick={() => setView(mode)}>{t(`schedule.mobile.${mode}`)}</button>)}
           </div>
-          <button type="button" className="mcal-ib" aria-label={t('close')} onClick={() => setSnap('closed')}><X aria-hidden="true" className="size-5" /></button>
+          {wide ? null : <button type="button" className="mcal-ib" aria-label={t('close')} onClick={() => setSnap('closed')}><X aria-hidden="true" className="size-5" /></button>}
         </div>
         <div ref={body} className="mcal-sheet-body mcal-noscroll">
-          <DaySheetBody key={`${view}-${selected}`} day={selected} items={onDay} undated={undated} categories={categories} view={view} bodyRef={body} extra={extra}
+          {view !== 'list' && wide && panels?.[view] ? <div key={view} className="mcal-panel-view" data-panel={view}>{panels[view]}</div> : (
+          <DaySheetBody key={`${view}-${selected}`} day={selected} items={onDay} undated={undated} categories={categories} view={view === 'timeline' ? 'timeline' : 'list'} bodyRef={body} extra={extra}
             onOpen={onOpen} onToggle={(id) => library.toggleItem(id, selected)} onNewAt={(hour) => onNew(hour)}
             onDoOnDay={(item) => saveTask(item, { ...item, date: selected, undated: false }, t('schedule.mobile.doneOnDay', { title: item.title, date: sheetTitle }))} />
+          )}
         </div>
       </section>
 

@@ -22,6 +22,9 @@
     "tasksBadge": "할 일, 지난·오늘 미완료 {{count}}건",
     "search": "검색",
     "back": "뒤로",
+    "prevMonth": "이전 달",
+    "nextMonth": "다음 달",
+    "summary": "요약",
     "dow": {
       "0": "일",
       "1": "월",

@@ -50,7 +50,7 @@
 .mcal-grid[data-slide='right'] { animation: mcal-in-right .25s ease; }
 
 /* Day sheet: closed / half / full */
-.mcal-sheet { position: absolute; inset-inline: 0; bottom: 0; z-index: 20; display: flex; height: var(--mcal-sheet, 0px); flex-direction: column; overflow: hidden; border-radius: 18px 18px 0 0; background: var(--surface); box-shadow: 0 -10px 30px rgb(0 0 0 / 12%); transition: height .34s var(--mcal-ease), box-shadow .2s; }
+.mcal-sheet { position: absolute; inset-inline: 0; bottom: 0; z-index: 20; display: flex; height: var(--mcal-sheet, 0px); flex-direction: column; overflow: hidden; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--surface); box-shadow: 0 -10px 30px rgb(0 0 0 / 12%); transition: height .34s var(--mcal-ease), box-shadow .2s; }
 html.dark .mcal-sheet { box-shadow: 0 -10px 30px rgb(0 0 0 / 55%); }
 .mcal[data-snap='closed'] .mcal-sheet { box-shadow: none; }
 .mcal[data-dragging] :is(.mcal-sheet, .mcal-grid) { transition: none; }
@@ -73,13 +73,13 @@ html.dark .mcal-handle::before { background: var(--muted); }
 .mcal-ebar { flex: none; align-self: stretch; width: 4px; border-radius: 2px; background: var(--cal-color); }
 .mcal-etitle { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .mcal-trow { display: flex; align-items: center; gap: 12px; min-height: 46px; font-size: 15px; }
-.mcal-trow .mcal-check { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin: 0 -11px; }
+.mcal-trow .mcal-check { display: grid; flex: none; place-items: center; width: var(--hit); height: var(--hit); margin: 0 -11px; }
 .mcal-trow-title { flex: 1; min-width: 0; padding: 10px 0; text-align: left; overflow-wrap: anywhere; }
 .mcal-trow-title[data-done] { color: var(--muted); text-decoration: line-through; }
 .mcal-trow small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .mcal-empty { padding: 28px 0; color: var(--muted); font-size: 14px; text-align: center; }
 .mcal-empty-sm { padding: 6px 0; color: var(--muted); font-size: 13px; }
-.mcal-ud { margin-top: 16px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; }
+.mcal-ud { margin-top: 16px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .mcal-ud-head { display: flex; align-items: center; gap: 8px; width: 100%; height: 46px; padding: 0 14px; color: var(--muted); font-size: 14px; }
 .mcal-ud-head b { color: var(--fg); }
 .mcal-ud-head svg:last-child { margin-left: auto; transition: transform .2s; }
@@ -128,10 +128,10 @@ html.dark .mcal-handle::before { background: var(--muted); }
 
 /* Year · month · day dropdown */
 .mcal-pick-dim { top: var(--mcal-head); z-index: 26; }
-.mcal-picker { position: absolute; inset-inline: 0; top: var(--mcal-head); z-index: 27; padding: 4px 16px 14px; border-radius: 0 0 18px 18px; background: var(--surface); box-shadow: 0 12px 30px rgb(0 0 0 / 15%); opacity: 0; pointer-events: none; transform: translateY(-12px); transition: .22s; }
+.mcal-picker { position: absolute; inset-inline: 0; top: var(--mcal-head); z-index: 27; padding: 4px 16px 14px; border-radius: 0 0 var(--radius-sheet) var(--radius-sheet); background: var(--surface); box-shadow: var(--shadow-pop); opacity: 0; pointer-events: none; transform: translateY(-12px); transition: .22s; }
 .mcal-picker[data-open] { opacity: 1; pointer-events: auto; transform: none; }
 .mcal-pick-act { display: flex; gap: 8px; margin-top: 10px; }
-.mcal-pick-act > button { flex: 1; height: 44px; border-radius: 12px; font-size: 15px; font-weight: 600; }
+.mcal-pick-act > button { flex: 1; height: var(--hit); border-radius: 12px; font-size: 15px; font-weight: 600; }
 .mcal-ghost { border: 1px solid var(--line); }
 .mcal-primary { background: var(--accent-color); color: var(--accent-on); }
 
@@ -149,7 +149,7 @@ html.dark .mcal-handle::before { background: var(--muted); }
 /* Shared bottom sheets (quick add, task actions, editor sub sheets) */
 .mcal-sub-dim { position: fixed; inset: 0; z-index: 54; background: rgb(0 0 0 / 35%); }
 /* --kb-inset: the phone keyboard's height (useMobileViewport), so sheets and their inputs sit just above it. */
-.mcal-sub { position: fixed; inset-inline: 0; bottom: var(--kb-inset, 0px); z-index: 55; display: flex; max-height: min(82%, calc(var(--mobile-viewport-height, 100dvh) - env(safe-area-inset-top) - 8px)); flex-direction: column; padding-bottom: max(18px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--surface); color: var(--fg); box-shadow: 0 -10px 30px rgb(0 0 0 / 12%); animation: mcal-up .3s var(--mcal-ease, ease); }
+.mcal-sub { position: fixed; inset-inline: 0; bottom: var(--kb-inset, 0px); z-index: 55; display: flex; max-height: min(82%, calc(var(--mobile-viewport-height, 100dvh) - env(safe-area-inset-top) - 8px)); flex-direction: column; padding-bottom: max(18px, env(safe-area-inset-bottom)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--surface); color: var(--fg); box-shadow: 0 -10px 30px rgb(0 0 0 / 12%); animation: mcal-up .3s var(--mcal-ease, ease); }
 @keyframes mcal-up { from { transform: translateY(100%); } }
 .mcal-sub-head { display: flex; align-items: center; padding: 0 8px 4px 20px; }
 .mcal-sub-head h3 { flex: 1; margin: 0; font-size: 17px; font-weight: 700; }
@@ -201,7 +201,7 @@ html.dark .mcal-handle::before { background: var(--muted); }
 .mcal-tk-acts > :nth-child(3) button { color: var(--accent-on); border-radius: 0; }
 .mcal-tk-main { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--surface); touch-action: pan-y; user-select: none; transition: transform .25s ease; }
 .mcal-tk-main[data-dragging] { transition: none; }
-.mcal-tk-main .mcal-check { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin: 0 -12px 0 -11px; }
+.mcal-tk-main .mcal-check { display: grid; flex: none; place-items: center; width: var(--hit); height: var(--hit); margin: 0 -12px 0 -11px; }
 .mcal-tk-info { flex: 1; min-width: 0; text-align: left; }
 .mcal-tk-info b { display: block; overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .mcal-tk-info b[data-done] { color: var(--muted); text-decoration: line-through; }
@@ -213,7 +213,7 @@ html.dark .mcal-handle::before { background: var(--muted); }
 /* Quick add sheet (former home composer) */
 .quick-add-dim { position: fixed; inset: 0; z-index: 44; background: rgb(0 0 0 / 35%); opacity: 0; pointer-events: none; transition: opacity .25s; }
 .quick-add-dim[data-open] { opacity: 1; pointer-events: auto; }
-.quick-add-sheet { position: fixed; inset-inline: 0; bottom: var(--kb-inset, 0px); z-index: 45; display: flex; max-height: min(88dvh, calc(var(--mobile-viewport-height, 100dvh) - env(safe-area-inset-top) - 8px)); flex-direction: column; padding-bottom: max(12px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--surface); color: var(--fg); box-shadow: 0 -10px 30px rgb(0 0 0 / 12%); transform: translateY(105%); transition: transform .32s cubic-bezier(.2, .8, .2, 1), visibility 0s .32s; visibility: hidden; }
+.quick-add-sheet { position: fixed; inset-inline: 0; bottom: var(--kb-inset, 0px); z-index: 45; display: flex; max-height: min(88dvh, calc(var(--mobile-viewport-height, 100dvh) - env(safe-area-inset-top) - 8px)); flex-direction: column; padding-bottom: max(12px, env(safe-area-inset-bottom)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--surface); color: var(--fg); box-shadow: 0 -10px 30px rgb(0 0 0 / 12%); transform: translateY(105%); transition: transform .32s cubic-bezier(.2, .8, .2, 1), visibility 0s .32s; visibility: hidden; }
 .quick-add-sheet[data-open] { transform: none; visibility: visible; transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
 .quick-add-head { display: flex; flex: none; align-items: center; gap: 8px; padding: 0 8px 0 16px; }
 .quick-add-head h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 700; }
@@ -221,15 +221,60 @@ html.dark .mcal-handle::before { background: var(--muted); }
 .quick-add-body .home-page { flex: none; }
 .quick-add-body .home-scroll { overflow: visible; }
 .quick-add-body .home-content { max-width: none; margin: 0; padding: 0 16px 12px; }
-.quick-add-body .home-content .composer { padding: 12px; border-radius: 14px; }
+.quick-add-body .home-content .composer { padding: 12px; border-radius: var(--radius-lg); }
 .quick-add-body [data-tour='entry-types'], .theme-app-layout .quick-add-body .home-content [data-tour='entry-types'] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 6px; }
 .quick-add-body [data-tour='entry-types']::-webkit-scrollbar { display: none; }
 .quick-add-body [data-tour='entry-types'] .chip { flex: none; }
 .quick-add-hint { display: block; margin-top: 8px; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 768px) {
   /* No transform while open: fixed panels inside (history drawer) stay relative to the viewport. */
-  .quick-add-sheet { inset-inline: auto; left: max(1rem, calc(50% - 28rem)); width: min(56rem, calc(100vw - 2rem)); bottom: 16px; border-radius: 20px; transform: translateY(calc(100% + 24px)); }
+  .quick-add-sheet { inset-inline: auto; left: max(1rem, calc(50% - 28rem)); width: min(56rem, calc(100vw - 2rem)); bottom: 16px; border-radius: var(--radius-sheet); transform: translateY(calc(100% + 24px)); }
 }
+
+/* Wide (desktop, >= 1024px): month grid | fixed day panel. Same cells, bars, chips and segments as the phone. */
+.mcal-wide { --mcal-head: 56px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 440px); grid-template-rows: auto auto minmax(0, 1fr); column-gap: 16px; width: 100%; max-width: 1440px; margin: 0 auto; padding: 4px 24px 24px; background: transparent; }
+.mcal-wide .mcal-head { grid-column: 1; display: flex; align-items: center; gap: 2px; height: var(--mcal-head); background: transparent; }
+.mcal-wide .mcal-ym { display: flex; align-items: center; gap: 6px; height: var(--hit); padding: 0 6px; font-size: 19px; font-weight: 700; letter-spacing: -.2px; }
+.mcal-wide .mcal-ym:hover, .mcal-wide .mcal-head .mcal-ib:hover { background: var(--hover); }
+.mcal-today { flex: none; height: 32px; margin: 0 auto 0 6px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--fg); font-size: 13px; font-weight: 600; }
+.mcal-today:hover { background: var(--hover); }
+.mcal-today:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+.mcal-wide .mcal-week { grid-column: 1; border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--surface); }
+.mcal-wide .mcal-grid { grid-column: 1; align-self: start; max-height: 100%; margin-bottom: 0; overflow-y: auto; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: var(--surface); touch-action: auto; }
+.mcal-wide .mcal-row { flex: 0 0 var(--mcal-row, 112px); }
+.mcal-wide .mcal-cell { padding-top: 6px; transition: background-color .15s; }
+.mcal-wide .mcal-cell + .mcal-cell { border-left: 1px solid var(--line); }
+.mcal-wide .mcal-cell:hover { background: var(--hover); }
+.mcal-wide .mcal-cell[aria-pressed='true'] { background: color-mix(in srgb, var(--accent-color) 9%, transparent); }
+.mcal-wide .mcal-items { gap: 2px; }
+.mcal-wide :is(.mcal-it, .mcal-lane, .mcal-more) { height: 16px; font-size: 11px; line-height: 16px; }
+.mcal-wide .mcal-it { margin-inline: 4px; padding-inline: 4px; }
+.mcal-wide .mcal-ev[data-span] { margin-inline: -1px; }
+.mcal-wide .mcal-ev[data-span~='start'] { margin-left: 4px; }
+.mcal-wide .mcal-ev[data-span~='end'] { margin-right: 4px; }
+.mcal-wide .mcal-td::before { width: 8px; height: 8px; }
+.mcal-wide .mcal-more { padding-left: 6px; font-size: 11px; }
+.mcal-wide .mcal-hol { font-size: 10px; }
+.mcal-wide .mcal-sheet { position: relative; inset: auto; grid-column: 2; grid-row: 2 / -1; height: auto; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: none; transition: none; }
+.mcal-wide .mcal-sheet:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: -2px; }
+.mcal-wide .mcal-handle { display: none; }
+.mcal-wide .mcal-sheet :is(.mcal-handle, .mcal-sheet-head) { cursor: auto; touch-action: auto; user-select: auto; }
+.mcal-wide .mcal-sheet-head { flex-wrap: wrap; row-gap: 10px; padding: 16px 16px 8px 20px; }
+.mcal-wide .mcal-seg { flex: 1 1 100%; }
+.mcal-wide .mcal-seg button { flex: 1; }
+.mcal-wide .mcal-seg button:hover:not([aria-pressed='true']) { color: var(--fg); }
+.mcal-wide .mcal-sheet-body { padding: 0 20px 88px; }
+.mcal-wide .mcal-erow, .mcal-wide .mcal-trow-title { border-radius: var(--radius-sm); }
+.mcal-wide .mcal-erow:hover { background: var(--hover); }
+.mcal-panel-view { padding-top: 8px; }
+.mcal-panel-view .column-scroll { overflow: visible; padding-right: 0; }
+/* Fixed to the window's corner, above the content and away from the sidebar. */
+.mcal-wide .mcal-fab { position: fixed; right: 24px; bottom: 24px; }
+.mcal-wide .mcal-dial { position: fixed; right: 24px; bottom: 92px; }
+.mcal-wide .mcal-dial-dim { position: fixed; }
+.mcal-wide .mcal-picker { inset-inline: auto; left: 24px; width: 360px; top: var(--mcal-head); border-radius: var(--radius-lg); }
+.mcal-wide .mcal-pick-dim { background: transparent; }
+.mcal-wide .mcal-page { border-radius: var(--radius-lg); }
 
 @media (prefers-reduced-motion: reduce) {
   .mcal *, .mcal-sub, .quick-add-sheet { animation: none !important; transition-duration: 1ms !important; }
