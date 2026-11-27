@@ -8,6 +8,8 @@ const MAX_DOTS = 4
 /** Cell chrome above the entries (padding, date number, border) and the pitch of one entry row (height + gap). */
 const CELL_TOP = 31
 const ENTRY_PITCH = 16
+/** A week with a holiday gives every cell a name line (keeps multi-day bars aligned), costing one entry row. */
+const HOLIDAY_PITCH = 13
 
 /** Entry rows a cell of `rowHeight` px holds; past this, the last row becomes "+N". */
 const cellCapacity = (rowHeight: number) => Math.max(2, Math.min(6, Math.floor((rowHeight - CELL_TOP + 2) / ENTRY_PITCH)))
@@ -50,7 +52,10 @@ export function MonthGrid({ cells, items, categories, holidays, selected, today,
 
   return (
     <div className="mcal-grid" data-theme-slot="calendar" data-slide={slide ?? undefined} role="group" aria-label={t('schedule.mobile.monthGrid')}>
-      {weeks.map((week) => (
+      {weeks.map((week) => {
+        const weekHasHoliday = week.some((cell) => holidays.has(cell.iso))
+        const capacity = weekHasHoliday ? cellCapacity(rowHeight - HOLIDAY_PITCH) : visibleRows
+        return (
         <div key={week[0].iso} className="mcal-row">
           {week.map((cell) => {
             const date = parseISODate(cell.iso)
@@ -60,8 +65,8 @@ export function MonthGrid({ cells, items, categories, holidays, selected, today,
             const dayHolidays = holidays.get(cell.iso)
             const events = entries.filter((item) => item.kind === 'event')
             const tasks = entries.filter((item) => item.kind === 'task')
-            const overflow = rows.length > visibleRows
-            const shown = overflow ? rows.slice(0, visibleRows - 1) : rows
+            const overflow = rows.length > capacity
+            const shown = overflow ? rows.slice(0, capacity - 1) : rows
             const hidden = entries.length - shown.filter(Boolean).length
             const dots = [
               ...events.map((item) => ({ id: item.id, color: colorOf(item, categories), todo: false })),
@@ -78,6 +83,7 @@ export function MonthGrid({ cells, items, categories, holidays, selected, today,
                 title={dayHolidays?.map((holiday) => holiday.name).join(', ')}
                 onClick={() => onPick(cell.iso)} onKeyDown={(event) => onKey(event, cell.iso)}>
                 <span className={`mcal-num ${numberTone}`} aria-hidden="true">{cell.day}</span>
+                {weekHasHoliday ? <div className="mcal-hol cal-holiday" data-calendar-holiday={dayHolidays ? cell.iso : undefined} aria-hidden="true">{dayHolidays?.map((holiday) => holiday.name).join(', ')}</div> : null}
                 <div className="mcal-items" aria-hidden="true">
                   {shown.map((row, index) => row ? <Entry key={row.item.id} row={row} color={colorOf(row.item, categories)} /> : <div key={`lane-${index}`} className="mcal-lane" />)}
                   {overflow ? <div className="mcal-more">+{hidden}</div> : null}
@@ -89,7 +95,8 @@ export function MonthGrid({ cells, items, categories, holidays, selected, today,
             )
           })}
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
