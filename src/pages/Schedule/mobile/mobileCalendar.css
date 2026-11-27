@@ -24,6 +24,8 @@
 .mcal-num { display: grid; place-items: center; width: 22px; height: 22px; margin: 0 auto 2px; border-radius: 50%; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .mcal-cell[data-other] > * { opacity: .55; }
 .mcal-cell[aria-current='date'] .mcal-num { background: var(--accent-color); color: var(--accent-on); }
+.mcal-hol { height: 11px; margin: 0 2px 2px; overflow: hidden; font-size: 9px; font-weight: 600; line-height: 11px; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.mcal-hol-tag { margin-left: 6px; font-size: 13px; font-weight: 600; }
 .mcal-items { display: flex; flex-direction: column; gap: 2px; }
 .mcal-it { height: 14px; margin: 0 2px; padding: 0 3px; overflow: hidden; border-radius: 3px; font-size: 9.5px; line-height: 14px; white-space: nowrap; }
 .mcal-ev { border-left: 2px solid var(--cal-color); background: color-mix(in srgb, var(--cal-color) 10%, transparent); color: var(--fg); }
@@ -39,7 +41,8 @@
 .mcal-dots { display: none; justify-content: center; gap: 3px; height: 6px; }
 .mcal-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--cal-color); }
 .mcal-dot[data-todo] { background: none; box-shadow: inset 0 0 0 1.2px var(--muted); }
-.mcal[data-snap='half'] .mcal-items, .mcal[data-snap='full'] .mcal-items { display: none; }
+.mcal[data-snap='half'] .mcal-items, .mcal[data-snap='full'] .mcal-items,
+.mcal[data-snap='half'] .mcal-hol, .mcal[data-snap='full'] .mcal-hol { display: none; }
 .mcal[data-snap='half'] .mcal-dots, .mcal[data-snap='full'] .mcal-dots { display: flex; }
 @keyframes mcal-in-left { from { opacity: 0; transform: translateX(30%); } }
 @keyframes mcal-in-right { from { opacity: 0; transform: translateX(-30%); } }
@@ -114,10 +117,9 @@ html.dark .mcal-handle::before { background: var(--muted); }
 .mcal-tl-now::before { content: ''; position: absolute; top: -3px; left: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
 
 /* Add button and its dial */
-.mcal-fab { position: absolute; right: 16px; bottom: 16px; z-index: 32; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent-color); color: var(--accent-on); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-color) 45%, transparent); }
+/* Look (size, color, glow, + rotation) is shared with .add-fab in components/common/addFab.css. */
+.mcal-fab { position: absolute; right: 16px; bottom: 16px; z-index: 32; }
 .theme-app-layout[data-keyboard-open='true'] .mcal-fab { visibility: hidden; }
-.mcal-fab svg { transition: transform .25s; }
-.mcal-fab[aria-expanded='true'] svg { transform: rotate(45deg); }
 .mcal-dim { position: absolute; inset: 0; background: rgb(0 0 0 / 35%); opacity: 0; pointer-events: none; transition: opacity .25s; }
 .mcal-dim[data-open] { opacity: 1; pointer-events: auto; }
 .mcal-dial-dim { z-index: 30; }

@@ -4,12 +4,14 @@ import { useNavigate } from 'react-router-dom'
 import type { AppNotification } from '@blanky/types'
 import { ROUTES } from '../../constants/routes.ts'
 import { useCalendars } from '../../state/useCalendars.ts'
+import { useI18n } from '../../i18n/useI18n.ts'
 import { notificationText, relativeTime, ROLE_LABEL } from './labels.ts'
 
 /** Invitations and shared-calendar changes. Opening the panel does not mark items read; clicking one does. */
 export function NotificationBell({ align = 'left' }: { align?: 'left' | 'right' }) {
   const { notifications, unread, markRead, markAllRead, invitations, respond, connection } = useCalendars()
   const navigate = useNavigate()
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -64,13 +66,13 @@ export function NotificationBell({ align = 'left' }: { align?: 'left' | 'right' 
   }
 
   return <div ref={root} className="relative" data-notification-bell>
-    <button type="button" className="notification-trigger" aria-label={count ? `알림 ${count}개` : '알림'} aria-expanded={open} onClick={() => setOpen(value => !value)}>
+    <button type="button" className="notification-trigger" aria-label={count ? t('notifications.count', { count }) : t('notifications.label')} aria-expanded={open} onClick={() => setOpen(value => !value)}>
       <Bell aria-hidden="true" className="size-5.5" strokeWidth={1.8} />
       {count ? <span className="notification-count" data-unread={count}>{count > 99 ? '99+' : count}</span> : null}
     </button>
-    {open && place ? <div role="dialog" aria-label="알림" className="notification-panel" style={{ top: place.top, left: place.left, width: place.width }}>
+    {open && place ? <div role="dialog" aria-label={t('notifications.label')} className="notification-panel" style={{ top: place.top, left: place.left, width: place.width }}>
       <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-        <span className="text-sm font-medium">알림</span>
+        <span className="text-sm font-medium">{t('notifications.label')}</span>
         <span className="flex items-center gap-2">
           {connection === 'offline' ? <span className="text-[11px] text-amber-600">오프라인 · 다시 연결되면 동기화해요</span> : null}
           {unread ? <button type="button" className="text-xs text-accent-text" onClick={() => void markAllRead().catch(() => undefined)}>모두 읽음</button> : null}

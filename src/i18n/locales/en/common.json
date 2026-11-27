@@ -27,6 +27,18 @@
   "clearSearch": "Clear search",
   "example": "Example",
   "exampleLabel": "Example: {{title}}. {{action}}",
+  "goToSchedule": "Go to Schedule",
+  "recordTypeNotFound": "This record type could not be found.",
+  "iconPicker": {
+    "title": "Choose icon",
+    "search": "Search icons",
+    "color": "Color",
+    "recent": "Recent"
+  },
+  "notifications": {
+    "label": "Notifications",
+    "count": "{{count}} notifications"
+  },
   "type": {
     "auto": "Auto classify",
     "schedule": "Schedule",

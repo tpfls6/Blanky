@@ -7,10 +7,10 @@
     max-height: calc(100dvh - 48px);
     padding: 24px 20px 16px;
     border: 1px solid transparent;
-    border-radius: 20px;
+    border-radius: var(--radius-sheet);
     background: var(--surface);
     text-align: left;
-    box-shadow: 0 12px 40px rgb(0 0 0 / 14%);
+    box-shadow: var(--shadow-pop);
   }
   html.dark dialog.app-confirm-dialog[data-tone] { border-color: var(--line); }
   dialog.app-confirm-dialog[data-tone]:focus,
@@ -38,7 +38,7 @@
     grid-row: 1;
     width: 40px;
     height: 40px;
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
   }
   dialog.app-confirm-dialog[data-tone] .app-confirm-icon svg { width: 20px; height: 20px; }
   dialog.app-confirm-dialog[data-tone='danger'] .app-confirm-icon {
@@ -78,7 +78,7 @@
     min-width: 0;
     height: 48px;
     padding: 0 12px;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
     font-size: 15px;
     font-weight: 600;
   }

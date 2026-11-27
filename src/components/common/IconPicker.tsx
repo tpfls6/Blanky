@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { filterIcons, ICONS, IconView } from '../../constants/icons.ts'
 import { SWATCHES } from '../../constants/swatches.ts'
 import { RECENT_ICONS_KEY } from '../../state/storage.ts'
+import { useI18n } from '../../i18n/useI18n.ts'
 
 type IconPickerProps = {
   value: string
@@ -87,6 +88,7 @@ function IconButton({
 }
 
 export function IconPicker({ value, onChange, color, onColor, plain }: IconPickerProps) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [recent, setRecent] = useState<string[]>([])
@@ -154,26 +156,26 @@ export function IconPicker({ value, onChange, color, onColor, plain }: IconPicke
     <div
       ref={panelRef}
       role="dialog"
-      aria-label="아이콘 선택"
+      aria-label={t('iconPicker.title')}
       className={
         place.sheet
-          ? 'flex max-h-[80vh] w-full flex-col overflow-hidden rounded-t-md border-t border-line bg-surface p-3'
+          ? 'sheet flex max-h-[80vh] w-full flex-col overflow-hidden border-t border-line bg-surface p-3'
           : 'menu fixed z-50 flex flex-col overflow-hidden p-2'
       }
       style={place.sheet ? undefined : place.style}
     >
-      {place.sheet ? <p className="mb-2 text-sm">아이콘 선택</p> : null}
+      {place.sheet ? <p className="mb-2 text-sm">{t('iconPicker.title')}</p> : null}
       <input data-theme-slot="input"
         ref={searchRef}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="아이콘 검색"
-        aria-label="아이콘 검색"
+        placeholder={t('iconPicker.search')}
+        aria-label={t('iconPicker.search')}
         className="field w-full"
       />
       {recentItems.length > 0 ? (
         <div className="mt-2">
-          <p className="px-0.5 text-[11px] text-neutral-400">최근 항목</p>
+          <p className="px-0.5 text-[11px] text-neutral-400">{t('iconPicker.recent')}</p>
           <div className="mt-1 flex flex-wrap gap-1">
             {recentItems.map((item) => (
               <IconButton key={item.name} item={item} selected={item.name === value} color={color} sheet={place.sheet} onPick={pick} />
@@ -195,8 +197,8 @@ export function IconPicker({ value, onChange, color, onColor, plain }: IconPicke
       </div>
       {onColor ? (
         <div className="mt-2 border-t border-line pt-2">
-          <p className="px-0.5 text-[11px] text-neutral-400">색</p>
-          <div className="mt-1.5 flex gap-1.5" role="radiogroup" aria-label="색">
+          <p className="px-0.5 text-[11px] text-neutral-400">{t('iconPicker.color')}</p>
+          <div className="mt-1.5 flex gap-1.5" role="radiogroup" aria-label={t('iconPicker.color')}>
             {SWATCHES.map((swatch) => {
               const selected = color === swatch.hex
               return (
@@ -220,7 +222,7 @@ export function IconPicker({ value, onChange, color, onColor, plain }: IconPicke
       ) : null}
       {place.sheet ? (
         <button data-theme-slot="button" type="button" className="btn btn-ghost mt-3 w-full" onClick={close}>
-          닫기
+          {t('close')}
         </button>
       ) : null}
     </div>

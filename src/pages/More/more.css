@@ -60,7 +60,9 @@
 .more-hint-accent { color: var(--accent-text); }
 .more-hint-accent:empty { display: none; }
 .more-seg { display: inline-flex; flex: none; padding: 3px; border-radius: 10px; background: var(--hover); }
-.more-seg button { min-height: 30px; padding: 0 11px; border-radius: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.more-seg button { position: relative; min-height: 30px; padding: 0 11px; border-radius: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+/* 30px to the eye, 44px (--hit) to the finger: the invisible area reaches past the 3px track padding. */
+.more-seg button::before { content: ''; position: absolute; inset: calc((30px - var(--hit)) / 2) 0; }
 .more-seg button[aria-checked='true'] { background: var(--surface); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
 .more-blk { position: relative; padding: 14px; }
 .more-blk-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 15px; }
@@ -75,9 +77,13 @@
 .more-theme-prev[data-theme-preview='dark'] i, .more-theme-prev[data-theme-preview='system'] i + i { background: #181818; }
 .more-theme-prev[data-theme-preview='dark'] i::before, .more-theme-prev[data-theme-preview='system'] i + i::before { background: #3a3a3a; }
 .more-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
-.more-swatch { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .08); }
+.more-swatch { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .08); }
+/* 44px tall hit area; sideways it stops at half the 10px gap so neighbors never overlap. */
+.more-swatch::before { content: ''; position: absolute; inset: calc((32px - var(--hit)) / 2) -5px; }
 .more-swatch[aria-checked='true'] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--c); }
 .more-swatch-add { border: 1px dashed var(--faint); background: var(--hover); box-shadow: none; color: var(--muted); }
+/* ::before insets from the padding box, so add the 1px border back to keep the hit area at 44px. */
+.more-swatch-add::before { inset: calc((32px - var(--hit)) / 2 - 1px) -6px; }
 .more-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .more-days button { height: 36px; border-radius: 10px; background: var(--hover); font-size: 13px; color: var(--muted); }
 .more-days button[aria-pressed='true'] { background: var(--accent-color); color: var(--accent-on, #fff); font-weight: 600; }

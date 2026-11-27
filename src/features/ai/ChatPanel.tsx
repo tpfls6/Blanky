@@ -58,7 +58,7 @@ export function ChatPanel({ open, focusOnOpen, busy, onClose, children }: { open
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
-      if (document.querySelector('dialog[open], [aria-modal="true"]:not(#home-chat-panel)')) return
+      if (document.querySelector('dialog[open], [aria-modal="true"]:not(#home-chat-panel, [data-quick-add])')) return
       closeRef.current()
     }
     window.addEventListener('keydown', onKey)

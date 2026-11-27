@@ -27,6 +27,18 @@
   "clearSearch": "검색어 지우기",
   "example": "예시",
   "exampleLabel": "예시: {{title}}. {{action}}",
+  "goToSchedule": "일정으로 이동",
+  "recordTypeNotFound": "기록 유형을 찾을 수 없습니다.",
+  "iconPicker": {
+    "title": "아이콘 선택",
+    "search": "아이콘 검색",
+    "color": "색",
+    "recent": "최근 항목"
+  },
+  "notifications": {
+    "label": "알림",
+    "count": "알림 {{count}}개"
+  },
   "type": {
     "auto": "자동 분류",
     "schedule": "일정",

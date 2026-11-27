@@ -209,7 +209,7 @@ export function CategoryPicker({ categories, value, onChange, onCreate }: Catego
                 ].join(' ')}
               >
                 {category ? (
-                  <IconView name={category.icon} className="mr-1.5 inline size-3.5 align-middle" style={{ color: category.color || '#737373' }} />
+                  <IconView name={category.icon} className="mr-1.5 inline size-3.5 align-middle" style={{ color: category.color || 'var(--muted)' }} />
                 ) : null}
                 {option.name}
               </button>

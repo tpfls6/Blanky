@@ -6,9 +6,9 @@
   .mobile-tab-header .mobile-tab-title { display: flex; flex: 0 1 auto; min-width: 0; height: 44px; align-items: center; gap: 6px; margin-inline: 0 auto; padding: 0 6px; font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -.2px; }
   .theme-app-layout[data-keyboard-open='true'] > .mobile-nav { display: none; }
   .theme-app-layout[data-keyboard-open='true'] > main { padding-bottom: 16px; }
-  .theme-app-layout :is(.btn, .chip, .settings-chip) { min-height: 44px; touch-action: manipulation; }
-  .theme-app-layout :is(.icon-btn, .icon-btn-primary) { min-width: 44px; min-height: 44px; touch-action: manipulation; }
-  .theme-app-layout .field { min-height: 44px; max-width: 100%; }
+  .theme-app-layout :is(.btn, .chip, .settings-chip) { min-height: var(--hit); touch-action: manipulation; }
+  .theme-app-layout :is(.icon-btn, .icon-btn-primary) { min-width: var(--hit); min-height: var(--hit); touch-action: manipulation; }
+  .theme-app-layout .field { min-height: var(--hit); max-width: 100%; }
   .theme-app-layout textarea.field { min-height: 120px; }
   .theme-app-layout .home-page { flex: 1 0 auto; }
   .theme-app-layout .home-scroll { overflow: visible; }
@@ -45,19 +45,34 @@
   .theme-app-layout .reading-shelves .reading-nav { min-height: 44px; }
   .theme-app-layout .reading-content[data-book-detail] { padding: 16px; }
   .reading-modal-backdrop { align-items: flex-end; padding: 0; }
-  .reading-modal-backdrop .reading-modal { width: 100%; max-height: calc(100dvh - env(safe-area-inset-top) - 12px); border-radius: 20px 20px 0 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .reading-modal-backdrop .reading-modal { width: 100%; max-height: calc(100dvh - env(safe-area-inset-top) - 12px); }
   .reading-modal :is(.btn, .icon-btn, .field) { min-height: 44px; }
   .reading-modal input, .reading-modal textarea, .reading-modal select { font-size: 16px; }
   .theme-app-layout :is(.memo-row-actions, .reading-card-actions) { opacity: 1; }
+  /* Shared phone bottom sheet: rounded top and room for the home indicator. A list (not :is) keeps
+     each selector's own specificity. New sheets opt in with .sheet. */
+  .sheet,
+  .reading-modal-backdrop .reading-modal,
+  :is(.app-confirm-dialog, .analysis-review-dialog, .diary-delete-dialog) {
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
   :is(.app-confirm-dialog, .analysis-review-dialog, .diary-delete-dialog) {
     inset: auto 0 0; width: 100%; max-width: none; margin: 0;
     max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
-    border-radius: 20px 20px 0 0;
-    padding-bottom: max(20px, env(safe-area-inset-bottom));
   }
   :is(.app-confirm-dialog, .diary-delete-dialog) .btn { min-height: 48px; min-width: 80px; }
-  .app-confirm-dialog .icon-btn { min-height: 44px; min-width: 44px; }
+  .app-confirm-dialog .icon-btn { min-height: var(--hit); min-width: var(--hit); }
   :is(.app-confirm-dialog, .diary-delete-dialog) > div:last-child { flex-wrap: wrap; }
   .analysis-review-dialog input, .analysis-review-dialog select, .analysis-review-dialog textarea,
   .diary-delete-dialog input { font-size: 16px; }
+}
+/* The same 44px targets on wider touch screens (tablets); mouse-only desktops keep their density. */
+@media (min-width: 768px) and (pointer: coarse) {
+  .theme-app-layout :is(.btn, .chip, .settings-chip) { min-height: var(--hit); touch-action: manipulation; }
+  .theme-app-layout :is(.icon-btn, .icon-btn-primary) { min-width: var(--hit); min-height: var(--hit); touch-action: manipulation; }
+  .theme-app-layout .field { min-height: var(--hit); }
+  .theme-app-layout textarea.field { min-height: 120px; }
+  /* App sidebar rows only (theme previews reuse .nav-link at their own scale). */
+  #app-sidebar .nav-link { min-height: var(--hit); touch-action: manipulation; }
 }

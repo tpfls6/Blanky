@@ -53,7 +53,7 @@ export function QuickAddSheet() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
       // The history panel, review dialogs and confirms inside the sheet close first.
-      if (document.querySelector('dialog[open], [aria-modal="true"], .home-chat-panel[data-state="open"], [data-status-toast]')) return
+      if (document.querySelector('dialog[open], [aria-modal="true"]:not([data-quick-add]), .home-chat-panel[data-state="open"], [data-status-toast]')) return
       closeRef.current()
     }
     window.addEventListener('keydown', onKey)
@@ -67,7 +67,7 @@ export function QuickAddSheet() {
   return (
     <>
       <div className="quick-add-dim" data-open={open || undefined} aria-hidden="true" onClick={close} />
-      <section ref={sheet} className="quick-add-sheet" data-open={open || undefined} role="dialog" aria-labelledby={titleId} inert={!open} data-quick-add>
+      <section ref={sheet} className="quick-add-sheet" data-open={open || undefined} role="dialog" aria-modal={open || undefined} aria-labelledby={titleId} inert={!open} data-quick-add>
         <div className="mcal-handle" aria-hidden="true" />
         <div className="quick-add-head">
           <h2 id={titleId}>{t('schedule.mobile.quickAdd')}</h2>

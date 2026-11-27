@@ -1,16 +1,19 @@
 import { useConfirm } from '../../state/useConfirm.ts'
 import { AddFab } from '../../components/common/AddFab.tsx'
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { EmptyState } from '../../components/common/EmptyState.tsx'
 import { IconView } from '../../constants/icons.ts'
+import { ROUTES } from '../../constants/routes.ts'
 import { CustomRecordRenderer } from '../../features/records/Renderer.tsx'
 import { blankValues, hydrateValues, requiredError, titleFrom } from '../../features/records/schema.ts'
+import { useI18n } from '../../i18n/useI18n.ts'
 import { useLibrary } from '../../state/useLibrary.ts'
 import type { FieldValue } from '../../types/records.ts'
 
 export function RecordPage() {
   const confirm = useConfirm()
+  const { t } = useI18n()
 
   const { typeId = '' } = useParams()
   const { recordTypes, records, addRecord, updateRecord, removeRecord } = useLibrary()
@@ -21,7 +24,14 @@ export function RecordPage() {
   const [values, setValues] = useState<Record<string, FieldValue>>({})
   const [error, setError] = useState('')
 
-  if (!type) return <EmptyState>기록 유형을 찾을 수 없습니다.</EmptyState>
+  if (!type) {
+    return (
+      <div className="mx-auto w-full max-w-xl px-6 py-8 md:px-10">
+        <EmptyState>{t('recordTypeNotFound')}</EmptyState>
+        <Link to={ROUTES.schedule} className="btn btn-line">{t('goToSchedule')}</Link>
+      </div>
+    )
+  }
 
   const readingRow = rows.find((item) => item.id === reading) ?? null
 

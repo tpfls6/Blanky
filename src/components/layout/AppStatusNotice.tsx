@@ -38,7 +38,7 @@ export function AppStatusNotice() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
       const own = (event.target as Element | null)?.closest?.('[data-status-toast]')
-      if (!own && document.querySelector('dialog[open], [aria-modal="true"], #home-chat-panel[data-state="open"]')) return
+      if (!own && document.querySelector('dialog[open], [aria-modal="true"]:not([data-quick-add]), #home-chat-panel[data-state="open"]')) return
       event.preventDefault()
       if (own) closeRef.current()
       else dismissStatusToast()

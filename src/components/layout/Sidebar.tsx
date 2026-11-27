@@ -52,7 +52,7 @@ export function Sidebar() {
       className="theme-sidebar hidden h-dvh w-52 shrink-0 flex-col overflow-hidden border-r border-line px-3 py-5 md:flex"
     >
       <div className="sidebar-brand flex items-center justify-between gap-1">
-        <BrandLogo className="px-2 text-neutral-900" />
+        <BrandLogo className="px-2 text-[var(--fg)]" />
         {isSupabaseConfigured ? <NotificationBell /> : null}
       </div>
       <nav className="mt-6 flex min-h-0 min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto" aria-label={t('nav.main')}>
@@ -73,11 +73,11 @@ export function Sidebar() {
           <ThemeIcon name="quickAdd" fallback={Sparkles} strokeWidth={1.5} aria-hidden="true" />
           <span className="min-w-0 truncate">{t('nav.quickAdd')}</span>
         </Link>
-        {pages.length > 0 ? <p className="mt-6 px-2 pb-1 text-[11px] tracking-wide text-neutral-400">{t('nav.pages')}</p> : null}
+        {pages.length > 0 ? <p className="mt-6 px-2 pb-1 text-[11px] tracking-wide text-[var(--muted)]">{t('nav.pages')}</p> : null}
         {pages.map((item) => (
           <NavRow key={item.id} id={item.id} to={item.to} icon={item.icon} label={item.label} />
         ))}
-        {records.length > 0 ? <p className="mt-6 px-2 pb-1 text-[11px] tracking-wide text-neutral-400">{t('nav.records')}</p> : null}
+        {records.length > 0 ? <p className="mt-6 px-2 pb-1 text-[11px] tracking-wide text-[var(--muted)]">{t('nav.records')}</p> : null}
         {records.map((item) => (
           <NavRow key={item.id} id={item.id} to={item.to} end={item.end} icon={item.icon} label={chromeNavLabel(item.id, t, item.label)} color={item.color} />
         ))}
