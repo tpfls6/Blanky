@@ -14,8 +14,8 @@ export function useMediaQuery(query: string): boolean {
   )
 }
 
-/** Matches the phone layout: the bottom tab bar is shown below Tailwind's `md` breakpoint. */
-export const PHONE_QUERY = '(max-width: 767px)'
+/** Matches the phone layout: the bottom tab bar and top bar are shown below Tailwind's `lg` breakpoint (tablets included). */
+export const PHONE_QUERY = '(max-width: 1023px)'
 
 /** Settings and More use the phone-style app bar and cards below Tailwind's `lg` breakpoint. */
 export const SETTINGS_COMPACT_QUERY = '(max-width: 1023px)'

@@ -56,7 +56,7 @@ function PageRow({ page }: { page: UserPage }) {
           <p className="mt-1 text-xs text-neutral-400">{page.template ? t(`custom.kind.${page.template}`) : t('custom.userTemplate')}</p>
           {page.description ? <p className="mt-2 line-clamp-2 text-xs text-neutral-500">{page.description}</p> : null}
         </div>
-        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-neutral-400 md:hidden" strokeWidth={1.7} />
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-neutral-400 lg:hidden" strokeWidth={1.7} />
       </Link>
       <div className="mt-3 flex gap-1">
         <button type="button" className="btn btn-ghost" onClick={() => {
@@ -97,13 +97,13 @@ function LayoutPanel({ phone }: { phone: boolean }) {
   return (
     <div>
       <p className="text-sm text-neutral-400">{t('custom.layoutsHint')}</p>
-      <div data-tour="layout-controls" className="mt-4 grid grid-cols-4 gap-1.5 md:flex md:flex-wrap" role="group" aria-label={t('custom.layoutPage')}>
+      <div data-tour="layout-controls" className="mt-4 grid grid-cols-4 gap-1.5 lg:flex lg:flex-wrap" role="group" aria-label={t('custom.layoutPage')}>
         {(phone ? PHONE_LAYOUT_PAGES : PAGE_IDS).map((id) => (
           <button
             key={id}
             type="button"
             aria-pressed={layoutPage === id}
-            className={`chip min-h-11 justify-center px-1 md:px-3${layoutPage === id ? ' chip-on' : ''}`}
+            className={`chip min-h-11 justify-center px-1 lg:px-3${layoutPage === id ? ' chip-on' : ''}`}
             onClick={() => {
               setLayoutPage(id)
               setNotice('')
@@ -177,8 +177,8 @@ export function CustomPage() {
     ) : undefined}>
         {tab === 'templates' ? (
           <section>
-            <header className="md:flex md:flex-wrap md:items-center md:gap-2">
-              <h1 className="sr-only text-2xl font-medium tracking-tight md:not-sr-only">{t('custom.tabTemplates')}</h1>
+            <header className="lg:flex lg:flex-wrap lg:items-center lg:gap-2">
+              <h1 className="sr-only text-2xl font-medium tracking-tight lg:not-sr-only">{t('custom.tabTemplates')}</h1>
               {!phone ? <div className="ml-auto flex gap-2">
                 <Link className="btn btn-line" to={ROUTES.storeTemplates}>{t('templates.store')}</Link>
                 <button type="button" className="btn btn-primary" data-tour="new-page" onClick={() => setMaking(true)}>
@@ -187,7 +187,7 @@ export function CustomPage() {
                 </button>
               </div> : null}
             </header>
-            {!phone || searchOpen ? <label className="mb-3 block md:mb-0 md:mt-4">
+            {!phone || searchOpen ? <label className="mb-3 block lg:mb-0 lg:mt-4">
               <span className="sr-only">{t('custom.search')}</span>
               <input type="search" autoFocus={phone} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('custom.search')} className="field w-full" />
             </label> : null}
@@ -202,8 +202,8 @@ export function CustomPage() {
           </section>
         ) : tab === 'themes' ? <MyThemesPage compact={phone} /> : (
           <>
-            <h1 className="sr-only text-2xl font-medium tracking-tight md:not-sr-only">{t('custom.tabLayout')}</h1>
-            <div className="md:mt-8">
+            <h1 className="sr-only text-2xl font-medium tracking-tight lg:not-sr-only">{t('custom.tabLayout')}</h1>
+            <div className="lg:mt-8">
               <LayoutPanel phone={phone} />
             </div>
           </>

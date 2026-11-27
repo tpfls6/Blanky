@@ -1412,7 +1412,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .mobile-link:active { background: var(--press); }
 .mobile-page-loading { display: grid; gap: 12px; }
 .mobile-page-loading span { display: block; height: 40px; border-radius: var(--radius-sm); background: var(--hover); }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .theme-app-layout { padding-top: env(safe-area-inset-top); }
   .theme-app-layout input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
   .theme-app-layout textarea, .theme-app-layout select { font-size: 16px; }
@@ -1442,12 +1442,12 @@ html { -webkit-tap-highlight-color: transparent; }
   box-shadow: var(--shadow-pop);
   pointer-events: auto;
 }
-@media (min-width: 768px) { .app-status-notice { bottom: max(1.5rem, calc(var(--toast-lift, 0px) + 12px)); } }
+@media (min-width: 1024px) { .app-status-notice { bottom: max(1.5rem, calc(var(--toast-lift, 0px) + 12px)); } }
 /* Result toast: one line that truncates instead of growing past the viewport. */
 .app-status-notice [data-status-toast] { min-width: 0; max-width: min(28rem, 100%); padding-block: 0.25rem; }
 /* The toast action reads as a link in the accent color (outranks .btn-ghost's muted color). */
 .app-status-notice [data-status-toast] .btn-ghost { color: var(--accent-text); font-weight: 500; }
-@media (pointer: coarse), (max-width: 767px) { .app-status-notice .btn { min-height: var(--hit); } }
+@media (pointer: coarse), (max-width: 1023px) { .app-status-notice .btn { min-height: var(--hit); } }
 /* Toast close: 32px to the eye, 44px to the pointer through ::before (icon-btn is already relative). */
 .app-status-notice .status-toast-close { width: 2rem; height: 2rem; margin-inline-end: -0.375rem; }
 .app-status-notice .status-toast-close::before { content: ''; position: absolute; inset: -6px; }

@@ -11,7 +11,7 @@
 .more-ib:active { background: var(--press); }
 .more-body { padding: 4px 16px 40px; }
 .more-page > .more-body:first-child, .more-page > h1.sr-only + .more-body { padding-top: 8px; }
-@media (min-width: 768px) { .more-page > h1.sr-only + .more-body { padding-top: 24px; } }
+@media (min-width: 1024px) { .more-page > h1.sr-only + .more-body { padding-top: 24px; } }
 
 .more-label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 4px 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .more-label small { min-width: 0; font-size: 12px; font-weight: 400; color: var(--faint); text-align: right; }
@@ -164,7 +164,7 @@ body:has([data-settings-sheet]) > :is(.menu.fixed, .fixed.inset-0) { z-index: 60
 body.menu-dragging, body.menu-dragging * { cursor: grabbing !important; }
 .more-toast { position: fixed; bottom: calc(5.25rem + env(safe-area-inset-bottom)); left: 50%; z-index: 40; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 12px; background: var(--fg); color: var(--bg); font-size: 13px; opacity: 0; pointer-events: none; transform: translate(-50%, 12px); transition: opacity .2s, transform .2s; }
 .more-toast[data-on] { opacity: 1; transform: translate(-50%, 0); }
-@media (min-width: 768px) { .more-toast { bottom: 24px; } }
+@media (min-width: 1024px) { .more-toast { bottom: 24px; } }
 
 /* Settings below lg: the chips give way to the app bar, and each Group becomes a labelled card. Desktop is unchanged. */
 .settings-app-bar { display: none; }

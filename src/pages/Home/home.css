@@ -33,10 +33,10 @@
 .home-content .home-settings-link::before { content: ''; position: absolute; inset: -4px 0; }
 .home-content .home-settings-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 
-@media (pointer: fine) and (min-width: 768px) {
+@media (pointer: fine) and (min-width: 1024px) {
   .home-content .composer .icon-btn-primary { width: 2.25rem; height: 2.25rem; }
 }
-@media (pointer: coarse), (max-width: 767px) {
+@media (pointer: coarse), (max-width: 1023px) {
   .home-content :is([data-tour='entry-types'] .chip, .home-history) { min-width: 44px; min-height: 32px; height: 32px; touch-action: manipulation; }
   .home-content :is([data-tour='entry-types'] .chip, .home-history)::before { inset: -6px 0; }
   .home-content [data-tour='entry-types'] { gap: 12px 8px; }
@@ -55,7 +55,7 @@
 /* 삭제됨 is a status, not a dimmed control: it stays at full --muted. */
 .home-chat-panel .home-saved-action[data-deleted] { opacity: 1; color: var(--muted); }
 .home-chat-panel .home-saved-error { color: var(--danger); }
-@media (pointer: coarse), (max-width: 767px) {
+@media (pointer: coarse), (max-width: 1023px) {
   .home-chat-panel .home-saved-action { min-height: 44px; min-width: 44px; touch-action: manipulation; }
 }
 
@@ -70,7 +70,7 @@ html.dark .home-chat-scrim { background: rgb(0 0 0 / 50%); }
 /* While sliding out, neither the panel nor the fading scrim catches taps meant for the page underneath. */
 .home-chat-scrim[data-state='closed'], .home-chat-panel[data-state='closed'] { pointer-events: none; }
 
-/* 768–1279px: a drawer over the page. Opens 240ms decelerating, closes 180ms accelerating. */
+/* 1024–1279px: a drawer over the page. Opens 240ms decelerating, closes 180ms accelerating. */
 .home-chat-panel[data-mode='overlay'] {
   position: fixed;
   inset-block: 0;

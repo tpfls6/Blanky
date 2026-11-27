@@ -49,7 +49,7 @@ export function Sidebar() {
     <aside
       id="app-sidebar"
       data-theme-slot="sidebar"
-      className="theme-sidebar hidden h-dvh w-52 shrink-0 flex-col overflow-hidden border-r border-line px-3 py-5 md:flex"
+      className="theme-sidebar hidden h-dvh w-52 shrink-0 flex-col overflow-hidden border-r border-line px-3 py-5 lg:flex"
     >
       <div className="sidebar-brand flex items-center justify-between gap-1">
         <BrandLogo className="px-2 text-[var(--fg)]" />
@@ -68,10 +68,11 @@ export function Sidebar() {
           }
           return <Fragment key={item.id}>{row}</Fragment>
         })}
-        {/* Home was folded into the schedule screen: its composer (diary, memo, reading, planner) opens from here. */}
+        {/* Home was folded into the schedule screen: its composer (diary, memo, reading, planner) opens from here.
+            Same label and AI-tinted sparkle as the phone + button's "AI 추가". */}
         <Link data-theme-slot="sidebar-item" to={ROUTES.quickAdd} replace={onSchedule} data-nav-quick-add className="nav-link min-w-0">
-          <ThemeIcon name="quickAdd" fallback={Sparkles} strokeWidth={1.5} aria-hidden="true" />
-          <span className="min-w-0 truncate">{t('nav.quickAdd')}</span>
+          <ThemeIcon name="quickAdd" fallback={Sparkles} strokeWidth={1.5} aria-hidden="true" className="text-[var(--ai-color)]" />
+          <span className="min-w-0 truncate">{t('schedule.mobile.quickAdd')}</span>
         </Link>
         {pages.length > 0 ? <p className="mt-6 px-2 pb-1 text-[11px] tracking-wide text-[var(--muted)]">{t('nav.pages')}</p> : null}
         {pages.map((item) => (

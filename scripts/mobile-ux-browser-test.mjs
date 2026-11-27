@@ -228,7 +228,7 @@ try {
       await navigate(base + '/schedule?add=quick')
       for (let retry = 0; retry < 60 && !(await evaluate('Boolean(document.querySelector(".mobile-nav [data-mobile-tab]") && document.querySelector("[data-mobile-tab=more]"))')); retry++) await pause(100)
       const tabs = await evaluate('[...document.querySelectorAll(".mobile-nav > ul [data-mobile-tab]")].map((el) => el.dataset.mobileTab).join(",")')
-      if (tabs !== 'schedule,memo,reading,diary') return 'tabs ' + tabs
+      if (tabs !== 'schedule,diary,reading,memo') return 'tabs ' + tabs
       // More sits top-left: in the top bar, or in the schedule screen's own one-line header.
       const top = await evaluate('(() => { const m = document.querySelector("[data-mobile-tab=more]")?.getBoundingClientRect(); return Boolean(m) && m.left < innerWidth / 2 && m.top < 60 })()')
       if (!top) return 'more icon not top-left'
@@ -372,28 +372,28 @@ try {
     const during = await evaluate('document.body.classList.contains("menu-dragging") + "|" + document.querySelector("[data-zone=bar]").dataset.state')
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await pause(300)
-    if (await tabs() !== 'schedule,memo,reading,diary,activity') return `drag not saved (dragging|bar=${during}): ` + await tabs()
+    if (await tabs() !== 'schedule,diary,reading,memo,activity') return `drag not saved (dragging|bar=${during}): ` + await tabs()
     // Keyboard: right moves schedule to More, left brings it back at the end, up moves it one place earlier.
     await key('schedule', 'ArrowRight')
     await pause(200)
-    if (await tabs() !== 'memo,reading,diary,activity') return 'arrow right failed: ' + await tabs()
+    if (await tabs() !== 'diary,reading,memo,activity') return 'arrow right failed: ' + await tabs()
     await key('schedule', 'ArrowLeft')
     await pause(200)
     await key('schedule', 'ArrowUp')
     await pause(200)
-    if (await tabs() !== 'memo,reading,diary,schedule,activity') return 'arrow reorder failed: ' + await tabs()
+    if (await tabs() !== 'diary,reading,memo,schedule,activity') return 'arrow reorder failed: ' + await tabs()
     // A sixth tab is refused with a spoken notice; settings cannot be hidden.
     await key('trash', 'ArrowLeft')
     await pause(200)
     const full = await evaluate('document.querySelector(".more-toast[role=status]").textContent')
-    if (await tabs() !== 'memo,reading,diary,schedule,activity' || !full) return 'sixth tab not refused: ' + full
+    if (await tabs() !== 'diary,reading,memo,schedule,activity' || !full) return 'sixth tab not refused: ' + full
     await key('settings', 'ArrowRight')
     await pause(200)
     if (await evaluate('Boolean(document.querySelector("[data-zone=hidden] [data-menu-row=settings]"))')) return 'settings was hidden'
     await shot('mobile-menu-layout')
     await navigate(base + '/more')
     for (let i = 0; i < 50 && !(await evaluate('Boolean(document.querySelector("[data-more-page]"))')); i++) await pause(100)
-    if (await tabs() !== 'memo,reading,diary,schedule,activity') return 'order lost after reload'
+    if (await tabs() !== 'diary,reading,memo,schedule,activity') return 'order lost after reload'
     if (await evaluate('Boolean(document.querySelector(".more-tiles [data-more-link=activity]")) || Boolean(document.querySelector(".more-tiles [data-more-link=trash]"))')) return 'More tiles did not follow the bar'
     const desktopAfter = await evaluate(`JSON.stringify(JSON.parse(localStorage.getItem('blanky.library.${owner}')).settings.nav)`)
     if (desktopBefore !== desktopAfter) return 'mobile setting changed desktop menu'
@@ -401,7 +401,7 @@ try {
     for (let i = 0; i < 50 && !(await evaluate('Boolean(document.querySelector("[data-menu-layout]"))')); i++) await pause(100)
     await evaluate('document.querySelector("[data-menu-restore]").click()')
     await pause(300)
-    return await tabs() === 'schedule,memo,reading,diary' ? 'ok' : 'restore failed'
+    return await tabs() === 'schedule,diary,reading,memo' ? 'ok' : 'restore failed'
   })
   await scenario('schedule-category-create', async () => {
     await navigate(base + '/schedule')

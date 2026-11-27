@@ -14,8 +14,8 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 const sheetEntry = () => Boolean((history.state as Record<string, unknown> | null)?.[SHEET_ENTRY])
 
 /**
- * Phones: a modal bottom sheet (focus trap, inert background, drag/scrim/X/ESC/Back close it).
- * 768–1279px: a non-modal drawer over the page. 1280px and up: a column that pushes the page.
+ * Phones and tablets (below 1024px): a modal bottom sheet (focus trap, inert background, drag/scrim/X/ESC/Back close it).
+ * 1024–1279px: a non-modal drawer over the page. 1280px and up: a column that pushes the page.
  * The panel stays mounted while it animates out; ESC yields to any other open modal first.
  */
 export function ChatPanel({ open, focusOnOpen, busy, onClose, children }: { open: boolean; focusOnOpen: boolean; busy: boolean; onClose: (restoreFocus: boolean) => void; children: ReactNode }) {

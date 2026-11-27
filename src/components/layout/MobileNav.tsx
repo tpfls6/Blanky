@@ -25,7 +25,7 @@ export function MobileNav() {
   }
 
   return (
-    <nav className="mobile-nav fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden" aria-label={t('nav.mobile')}>
+    <nav className="mobile-nav fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label={t('nav.mobile')}>
       <ul className="flex">
         {bar.map((item) => <li key={item.id} className="min-w-0 flex-1">{link(item)}</li>)}
       </ul>

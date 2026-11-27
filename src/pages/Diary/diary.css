@@ -107,7 +107,7 @@
 /* Phone editor: ← · date ▾ · ☆ · ⋮ / chips / title / body / chars · written at. The negative margins cancel the page padding. */
 .diary-pe { display: flex; flex-direction: column; min-height: calc(var(--mobile-viewport-height, 100dvh) - 3.5rem - 1px - env(safe-area-inset-bottom)); margin: -8px -16px -16px; background: var(--bg); }
 /* While the editor is open main's bottom padding is just the navigation (none with the keyboard open), so the footer sits on it. */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .theme-app-layout > main:has(.diary-pe) { padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
   .theme-app-layout[data-keyboard-open='true'] > main:has(.diary-pe) { padding-bottom: 0; }
 }

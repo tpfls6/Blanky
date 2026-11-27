@@ -66,7 +66,7 @@
 .memo-row-picking { display: flex; align-items: center; gap: 10px; }
 .memo-row-picking > button { padding-right: 0; }
 /* Phones: the edit/delete icons stay visible with a finger-sized hit area. */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .memo-row-actions, .memo-row-actions.reveal { top: 50%; transform: translateY(-50%); gap: 2px; opacity: 1; }
   .memo-row-actions .icon-btn { width: 2.5rem; height: 2.5rem; }
   .memo-row-actions .icon-btn svg { width: 1rem; height: 1rem; }
@@ -189,7 +189,7 @@
 .memo-pe-tools button:focus-visible, .memo-pe-styles button:focus-visible, .memo-pe-chip:focus-visible, .memo-pe-retry:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: -2px; }
 .memo-pe-sep { flex: none; width: 1px; height: 22px; margin: 0 4px; background: var(--line); }
 /* While the editor is open main's bottom padding is just the navigation (none with the keyboard open), so the format row sits directly on it. */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .theme-app-layout > main:has(.memo-phone-editor) { padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
   .theme-app-layout[data-keyboard-open='true'] > main:has(.memo-phone-editor) { padding-bottom: 0; }
 }

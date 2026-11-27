@@ -6,15 +6,15 @@ import { canHide, defaultZonesPatch, menuZones, moveMenu, zonesPatch, zonesProbl
 const ids = (list: { id: string }[]) => list.map((item) => item.id)
 const menus = (...names: string[]) => names.map((id) => ({ id }))
 
-test('the phone bar keeps schedule, memo, reading and diary; the rest go to more', () => {
+test('the default phone bar keeps schedule, diary, reading and memo in sidebar order; the rest go to more', () => {
   const { bar, rest } = mobileTabs(menus('schedule', 'activity', 'diary', 'reading', 'memo', 'custom', 'store', 'trash', 'settings'))
-  assert.deepEqual(ids(bar), ['schedule', 'memo', 'reading', 'diary'])
+  assert.deepEqual(ids(bar), ['schedule', 'diary', 'reading', 'memo'])
   assert.deepEqual(ids(rest), ['activity', 'custom', 'store', 'trash', 'settings'])
 })
 
 test('a hidden core menu is replaced by the next menu in order', () => {
   const { bar, rest } = mobileTabs(menus('activity', 'diary', 'reading', 'custom', 'settings'))
-  assert.deepEqual(ids(bar), ['reading', 'diary', 'activity', 'custom'])
+  assert.deepEqual(ids(bar), ['diary', 'reading', 'activity', 'custom'])
   assert.deepEqual(ids(rest), ['settings'])
 })
 
@@ -33,7 +33,7 @@ test('custom mobile tabs follow the saved order, leaving other menus in More', (
 test('mobile tabs ignore duplicates and removed pages and fall back when all pins disappear', () => {
   const items = menus('schedule', 'diary', 'memo', 'reading', 'settings')
   assert.deepEqual(ids(mobileTabs(items, ['deleted', 'diary', 'diary', 'schedule']).bar), ['diary', 'schedule'])
-  assert.deepEqual(ids(mobileTabs(items, ['deleted']).bar), ['schedule', 'memo', 'reading', 'diary'])
+  assert.deepEqual(ids(mobileTabs(items, ['deleted']).bar), ['schedule', 'diary', 'memo', 'reading'])
 })
 
 test('a saved home tab (removed menu) drops out of the bar', () => {
@@ -81,4 +81,10 @@ test('restoring the menu layout shows every shared menu and resets the bar', () 
   const patch = defaultZonesPatch([{ id: 'memo', visible: false }, { id: 'schedule', visible: true }, { id: 'rt1', visible: false }])
   assert.equal(patch.mobileBarIds, undefined)
   assert.deepEqual(patch.nav, [{ id: 'memo', visible: true }, { id: 'schedule', visible: true }, { id: 'rt1', visible: false }])
+})
+
+test('the default phone bar follows a reordered sidebar; saved tabs keep their own order', () => {
+  const items = menus('memo', 'schedule', 'activity', 'reading', 'diary', 'settings')
+  assert.deepEqual(ids(mobileTabs(items).bar), ['memo', 'schedule', 'reading', 'diary'])
+  assert.deepEqual(ids(mobileTabs(items, ['reading', 'memo']).bar), ['reading', 'memo'])
 })

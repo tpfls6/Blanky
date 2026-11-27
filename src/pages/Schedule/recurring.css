@@ -97,7 +97,7 @@ fieldset.rec-card[data-locked] { opacity: .55; }
 .rec-actions { display: flex; gap: 8px; }
 .rec-actions .btn { flex: 1; min-height: 44px; }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .rec-body { padding: 4px 16px 24px; }
   /* Room for the pinned save bar so the last card is never hidden under it. */
   .rec-form { padding: 0 16px 88px; }
@@ -108,7 +108,7 @@ fieldset.rec-card[data-locked] { opacity: .55; }
   .theme-app-layout[data-keyboard-open='true'] .rec-actionbar { visibility: hidden; }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .rec-body { padding: 0; }
   .rec-search { margin-top: 12px; }
   .rec-scope { grid-template-columns: repeat(3, minmax(0, 1fr)); }

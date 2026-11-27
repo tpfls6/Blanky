@@ -50,7 +50,7 @@
 .te-mini-cal { display: grid; flex: 1; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; padding: 5px; border-radius: 8px; }
 .te-mini-cal b { border-radius: 3px; }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .te-page .te-layout > .te-preview { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 10; order: -1; margin: 0 -16px; padding: 0 16px 10px; background: var(--bg); }
   /* Room for the fixed save bar so the last row is never hidden under it. */
   .te-layout[data-tab='colors'] .te-form { padding-bottom: 88px; }
@@ -61,7 +61,7 @@
 .te-page .te-actionbar { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--surface); }
 .te-actionbar .btn { flex: 1; min-height: 44px; }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .te-page .te-layout { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 32px; align-items: start; padding: 8px 24px 0; }
   .te-page .te-layout[data-tab='custom'] { grid-template-columns: minmax(0, 40rem); }
   .te-page .te-layout > .te-preview { position: sticky; top: 72px; }

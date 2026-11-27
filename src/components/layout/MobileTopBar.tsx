@@ -40,7 +40,7 @@ export function MobileTopBar() {
 export function MobileHeader({ children, search, tab = false }: { children?: ReactNode; search?: ReactNode; tab?: boolean }) {
   const layout = tab ? 'mobile-tab-header' : 'flex shrink-0 items-center gap-1 px-2 pb-1 pt-[calc(env(safe-area-inset-top)+0.25rem)]'
   return (
-    <div className={`mobile-topbar sticky top-0 z-20 bg-surface md:hidden ${layout}`} data-mobile-topbar>
+    <div className={`mobile-topbar sticky top-0 z-20 bg-surface lg:hidden ${layout}`} data-mobile-topbar>
       {search ?? <>
         {tab ? <MobileMoreLink /> : <MobileMoreLink className="icon-btn mr-auto shrink-0" iconClassName="size-5" strokeWidth={1.5} />}
         {children}

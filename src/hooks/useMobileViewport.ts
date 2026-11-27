@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react'
 import { keyboardInset, revealOffset } from './keyboardInset.ts'
+import { PHONE_QUERY } from './useMediaQuery.ts'
 
 /** Fired on window after the keyboard variables change, so measurements (toast lift) can follow. */
 export const KEYBOARD_CHANGE_EVENT = 'blanky:keyboard'
@@ -42,7 +43,7 @@ export function useMobileViewport(root: RefObject<HTMLDivElement | null>) {
         width = window.innerWidth
         baseline = window.innerHeight
       }
-      const open = window.matchMedia('(max-width: 767px)').matches && editable && baseline - viewport.height > 140
+      const open = window.matchMedia(PHONE_QUERY).matches && editable && baseline - viewport.height > 140
       element.setAttribute('data-keyboard-open', String(open))
       if (open) {
         html.style.setProperty('--mobile-viewport-height', `${viewport.height}px`)

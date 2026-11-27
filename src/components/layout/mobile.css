@@ -1,5 +1,5 @@
 /* Phone ergonomics only. Calendar chips and date cells retain their compact sizing. */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), textarea, select { font-size: 16px; }
   .theme-app-layout { --mobile-tab-header-height: 56px; height: var(--mobile-viewport-height, 100dvh); }
   .theme-app-layout .mobile-tab-header { display: flex; flex: none; align-items: center; justify-content: flex-start; gap: 2px; height: var(--mobile-tab-header-height); padding: 0 6px 0 4px; }
@@ -68,7 +68,7 @@
   .diary-delete-dialog input { font-size: 16px; }
 }
 /* The same 44px targets on wider touch screens (tablets); mouse-only desktops keep their density. */
-@media (min-width: 768px) and (pointer: coarse) {
+@media (min-width: 1024px) and (pointer: coarse) {
   .theme-app-layout :is(.btn, .chip, .settings-chip) { min-height: var(--hit); touch-action: manipulation; }
   .theme-app-layout :is(.icon-btn, .icon-btn-primary) { min-width: var(--hit); min-height: var(--hit); touch-action: manipulation; }
   .theme-app-layout .field { min-height: var(--hit); }

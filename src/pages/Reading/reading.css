@@ -113,7 +113,7 @@ html.dark .reading-shelf-dialog::backdrop { background:rgb(0 0 0 / 60%); }
 .reading-remove { margin-top:32px; }
 .reading-error { padding:12px; margin:16px 0; border:1px solid var(--line); border-radius:var(--radius); overflow-wrap:anywhere; }
 .reading-page button:focus-visible,.reading-page a:focus-visible,.reading-modal button:focus-visible { outline:2px solid var(--focus-outline); outline-offset:3px; }
-@media(max-width:767px) { .reading-toolbar{flex-wrap:wrap}.reading-toolbar input{flex-basis:100%}.reading-detail-heading{gap:16px}.reading-detail-heading .reading-book-cover{width:100px}.reading-record{grid-template-columns:1fr}.reading-wide{grid-column:auto}.reading-modal{padding:18px}.reading-modal-backdrop{padding:12px} }
+@media(max-width: 1023px) { .reading-toolbar{flex-wrap:wrap}.reading-toolbar input{flex-basis:100%}.reading-detail-heading{gap:16px}.reading-detail-heading .reading-book-cover{width:100px}.reading-record{grid-template-columns:1fr}.reading-wide{grid-column:auto}.reading-modal{padding:18px}.reading-modal-backdrop{padding:12px} }
 
 /* Interactive ratings, shelf drop zones and searchable icon grid. */
 .reading-rating{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
@@ -151,7 +151,7 @@ html.dark .reading-shelf-dialog::backdrop { background:rgb(0 0 0 / 60%); }
 .reading-emoji-categories button:hover{background:var(--hover)}
 .reading-emoji-categories button[aria-pressed=true]{background:var(--accent-light);color:var(--accent-text)}
 .reading-toolbar select{max-width:240px}
-@media(max-width:767px){.reading-toolbar select{max-width:100%}}
+@media(max-width: 1023px){.reading-toolbar select{max-width:100%}}
 
 .reading-book-card{position:relative}.reading-book-drag-handle{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;touch-action:none;cursor:grab;color:var(--muted)}
 
@@ -177,7 +177,7 @@ html.dark .reading-shelf-dialog::backdrop { background:rgb(0 0 0 / 60%); }
 .reading-icon-colors button[aria-pressed=true]{box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--fg)}
 .reading-icon-colors label{margin-left:auto;display:flex}
 .reading-icon-colors input{width:28px;height:28px;padding:0;border:0;background:transparent;cursor:pointer}
-@media(max-width:767px) {
+@media(max-width: 1023px) {
  .reading-loading { min-height:max(120px,calc(var(--mobile-viewport-height,100dvh) - 8.75rem - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
  .reading-shelf-dialog { width:min(328px,calc(100% - 32px)); max-height:calc(var(--mobile-viewport-height,100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px); padding:16px; }
  .reading-page[data-app-bar] .reading-top { margin:-16px -16px 0; }

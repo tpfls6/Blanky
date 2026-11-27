@@ -71,7 +71,7 @@ export function RecordBuilder({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-surface md:left-52">
+    <div className="fixed inset-0 z-40 flex flex-col bg-surface lg:left-52">
       <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-2">
         <button type="button" onClick={onBack} className="flex items-center gap-1 text-sm text-neutral-500">
           <ArrowLeft className="size-4" strokeWidth={1.5} />

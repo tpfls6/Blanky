@@ -169,8 +169,8 @@ export function MemoPage({ editing = false, source }: { editing?: boolean; sourc
   }
 
   const page = (
-    <div className="memo-layout grid w-full gap-8 md:grid-cols-[260px_minmax(0,1fr)]" data-app-bar={appBar ? '' : undefined}>
-      <div className={selected ? 'hidden min-h-0 md:flex md:flex-col' : phone ? 'memo-phone-column flex min-h-0 flex-col' : 'flex min-h-0 flex-col'}>
+    <div className="memo-layout grid w-full gap-8 lg:grid-cols-[260px_minmax(0,1fr)]" data-app-bar={appBar ? '' : undefined}>
+      <div className={selected ? 'hidden min-h-0 lg:flex lg:flex-col' : phone ? 'memo-phone-column flex min-h-0 flex-col' : 'flex min-h-0 flex-col'}>
         {phone ? <>
           {createError ? <p role="alert" className="text-sm text-red-500">{createError}</p> : null}
           <MemoPhoneList
@@ -290,7 +290,7 @@ export function MemoPage({ editing = false, source }: { editing?: boolean; sourc
         </div>
         </>}
       </div>
-      <div className={selected ? 'memo-editor-column block' : 'memo-editor-column hidden md:block'}>
+      <div className={selected ? 'memo-editor-column block' : 'memo-editor-column hidden lg:block'}>
         {selected && phone ? <>
           {createError ? <p role="alert" className="mb-2 text-sm text-red-500">{createError}</p> : null}
           <MemoPhoneEditor
@@ -367,7 +367,7 @@ function MemoEditor({
     const form = formRef.current
     if (!form) return
     const resize = () => {
-      const phone = window.matchMedia('(max-width: 767px)').matches
+      const phone = window.matchMedia(PHONE_QUERY).matches
       const keyboard = document.querySelector('.theme-app-layout[data-keyboard-open="true"]')
       const bottom = phone ? keyboard ? 16 : 92 : 24
       const available = phone ? window.visualViewport?.height ?? window.innerHeight : window.innerHeight
@@ -410,7 +410,7 @@ function MemoEditor({
           return true
         }, () => {
           setSaved('저장되었습니다.')
-          if (window.matchMedia('(max-width: 767px)').matches) onBack()
+          if (window.matchMedia(PHONE_QUERY).matches) onBack()
         })
       }}
     >

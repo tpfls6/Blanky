@@ -35,9 +35,9 @@
 .trash-empty-title { font-size: 16px; font-weight: 600; }
 .trash-empty-hint { max-width: 20rem; font-size: 13px; line-height: 1.55; color: var(--trash-soft); }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .trash-body { padding: 0 16px 24px; }
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .trash-body { margin-top: 16px; }
 }

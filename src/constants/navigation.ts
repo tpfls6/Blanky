@@ -77,8 +77,8 @@ export function isRecordNav(id: string): boolean {
 export const STORE_NAV: NavItem = {id:'store',label:'Store',to:'/store',icon:Store}
 export const THEMES_NAV: NavItem = {id:'themes',label:'내 테마',to:'/settings/themes',icon:Palette}
 
-/** Phone bar order: these come first when visible; the rest of the bar fills in menu order. */
-export const MOBILE_CORE_IDS = ['schedule', 'memo', 'reading', 'diary'] as const
+/** Default phone bar: these come first when visible, in the sidebar's (menu) order; the rest of the bar fills in menu order. */
+export const MOBILE_CORE_IDS = ['schedule', 'diary', 'reading', 'memo'] as const
 /** Most tabs a user can pin; the default bar holds the four core tabs. */
 export const MOBILE_BAR_SIZE = 5
 const MOBILE_DEFAULT_SIZE = MOBILE_CORE_IDS.length
@@ -90,7 +90,8 @@ export function mobileTabs<T extends { id: string }>(items: readonly T[], prefer
     // Deleted pages and hidden menus cannot strand the user with an empty bar.
     if (bar.length) return { bar, rest: items.filter(item => !bar.includes(item)) }
   }
-  const core = MOBILE_CORE_IDS.flatMap((id) => items.filter((item) => item.id === id))
+  // Items arrive in settings.nav order, so the default bar matches the sidebar when the user reorders menus.
+  const core = items.filter((item) => (MOBILE_CORE_IDS as readonly string[]).includes(item.id))
   const bar = [...core, ...items.filter((item) => !core.includes(item))].slice(0, MOBILE_DEFAULT_SIZE)
   return { bar, rest: items.filter((item) => !bar.includes(item)) }
 }
