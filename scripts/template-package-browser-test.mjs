@@ -173,8 +173,9 @@ try {
   await wait('document.body.innerText.includes("운동 기록") && document.body.innerText.includes("세트")', 'page collection')
   assert.match(await evaluate('document.getElementById("app-sidebar").innerText'), /운동 기록/)
   const pageHref = await evaluate('location.pathname')
-  await evaluate(`document.querySelector('a[href="/"]')?.click()`)
-  await wait('location.pathname === "/"', 'home after page')
+  // / redirects to /schedule (no separate home page); leave the page through the schedule link.
+  await evaluate(`document.querySelector('a[href="/schedule"]')?.click()`)
+  await wait('location.pathname === "/schedule"', 'schedule after page')
   await evaluate(`document.querySelector('a[href="${pageHref}"]')?.click()`)
   await wait('location.pathname === ' + JSON.stringify(pageHref), 'page via sidebar')
   await wait('document.body.innerText.includes("세트")', 'page body via sidebar')
@@ -210,7 +211,12 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
   await pause(200)
   await screenshot('mobile-library')
-  assert.equal(await evaluate('!!document.querySelector("main input[type=file]")'), true)
+  // Phones import through the + sheet: 템플릿 추가 → 파일 가져오기 opens the sheet with the file input.
+  await wait('!!document.querySelector("[data-tour=new-page]")', 'mobile add button')
+  await evaluate('document.querySelector("[data-tour=new-page]").click()')
+  await wait('[...document.querySelectorAll("button.more-row")].some(b => b.textContent.includes(".blankytpl"))', 'mobile add sheet')
+  await evaluate('[...document.querySelectorAll("button.more-row")].find(b => b.textContent.includes(".blankytpl")).click()')
+  await wait('!!document.querySelector("input[type=file]")', 'mobile import input')
   assert.equal(errors.length, 0, errors.join('\n'))
   console.log('PASS: import, preview, install, create page, conflict copy, delete-keeps-pages, diary package page, mobile.')
 } finally {

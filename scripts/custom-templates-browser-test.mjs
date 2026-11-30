@@ -140,9 +140,7 @@ try {
   await wait('location.pathname === "/pages/page-1"', 'custom page via sidebar')
   await evaluate('document.querySelector(\'a[href="/custom"]\')?.click()')
   await wait('location.pathname === "/custom"', 'back to custom')
-  await evaluate('document.querySelector(\'a[href="/"]\').click()')
-  await wait('location.pathname === "/"', 'home via sidebar')
-  assert.ok((await evaluate('document.getElementById("app-sidebar").getBoundingClientRect().right')) > 100, 'sidebar stays on home')
+  // There is no separate home page any more: / redirects to /schedule, which is checked next.
   await evaluate('document.querySelector(\'a[href="/schedule"]\').click()')
   await wait('location.pathname === "/schedule"', 'schedule via sidebar')
   assert.ok((await evaluate('document.getElementById("app-sidebar").getBoundingClientRect().right')) > 100, 'sidebar stays on schedule')

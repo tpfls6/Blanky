@@ -133,8 +133,11 @@ try {
 
 
 
+  // Waits until the target stops moving (the quick-add sheet slides up), then clicks its real position.
+  const settle = async selector => { let last = ''; for (let i = 0; i < 30; i++) { const now = await evaluate(`JSON.stringify(document.querySelector(${q(selector)})?.getBoundingClientRect())`); if (now === last) return; last = now; await new Promise(r => setTimeout(r, 100)) } }
   const click = async selector => {
     await evaluate(`document.querySelector(${q(selector)}).scrollIntoView({block:'center'})`)
+    await settle(selector)
     const point = await evaluate(`(() => {const r=document.querySelector(${q(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`)
     await send('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1})
     await send('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1})
@@ -144,8 +147,9 @@ try {
   await navigate(base + '/schedule?add=quick')
   await wait('document.querySelector("#home-entry")','home')
   await click('[aria-controls="home-chat-panel"]')
-  await wait('document.querySelector("[data-work-chip]")','saved chip')
-  await click('[data-work-chip]')
+  // Saved answers list their items with 보기 (the old chips are only for unsaved previews).
+  await wait('document.querySelector("[data-saved-row=category-task] .home-saved-view")','saved row')
+  await click('[data-saved-row=category-task] .home-saved-view')
   await wait('document.querySelector("dialog[open] [aria-haspopup=listbox]")','home editor')
   assert.match(await evaluate('document.querySelector("dialog[open] [aria-haspopup=listbox]").textContent'),/Project.*Backend/)
   await click('dialog[open] [aria-haspopup=listbox]')
@@ -176,8 +180,8 @@ try {
   await wait('document.querySelector("#home-entry")','mobile home')
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true})
   await click('[aria-controls="home-chat-panel"]')
-  await wait('document.querySelector("[data-work-chip]")','mobile chip')
-  await click('[data-work-chip]')
+  await wait('document.querySelector("[data-saved-row=category-task] .home-saved-view")','mobile saved row')
+  await click('[data-saved-row=category-task] .home-saved-view')
   await wait('document.querySelector("dialog[open] [aria-haspopup=listbox]")','mobile modal')
   await click('dialog[open] [aria-haspopup=listbox]')
   await wait('document.querySelector("[popover]:popover-open")','mobile category menu')
@@ -194,6 +198,11 @@ try {
   await evaluate('document.querySelector("dialog[open] form").requestSubmit()')
   await wait(storedCategory + ' === null','clear category saved')
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false})
+  // The quick-add sheet closed with the editor above; open it again for the next input.
+  await pause(500)
+  // The app may still be replacing the URL from the closed editor; an aborted load is retried by the wait.
+  await navigate(base + '/schedule?add=quick').catch(() => evaluate(`location.assign('/schedule?add=quick')`))
+  await wait('document.querySelector(".quick-add-sheet #home-entry") && location.search.includes("add=quick") || document.querySelector(".quick-add-sheet[data-open], .quick-add-sheet #home-entry")','home again')
   await fill('#home-entry','내일 3시 치과')
   await click('[aria-label="보내기"]')
   await wait('document.querySelector("[data-chat-status=review]")','home analysis review')

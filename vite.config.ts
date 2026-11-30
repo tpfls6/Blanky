@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
+import { execSync } from 'node:child_process'
 import { defineConfig, type Plugin } from 'vite'
 
 function packageEntry(relativePath: string): string {
@@ -45,8 +46,15 @@ function serviceWorker(): Plugin {
     },
   }
 }
+// Build id reported by each device (client_devices): date plus commit, e.g. 2026.11.30+1a2b3c4.
+function appVersion(): string {
+  let commit = process.env.VERCEL_GIT_COMMIT_SHA ?? ''
+  if (!commit) { try { commit = execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch { commit = 'local' } }
+  return new Date().toISOString().slice(0, 10).replaceAll('-', '.') + '+' + commit.slice(0, 7)
+}
 // https://vite.dev/config/
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(appVersion()) },
   build: { manifest: true, rolldownOptions: { output: { codeSplitting: { groups: [
     { name:'react-vendor',test:/node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,priority:20 },
     { name:'supabase',test:/node_modules[\\/]@supabase[\\/]/,priority:15 },

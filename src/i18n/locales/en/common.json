@@ -55,6 +55,7 @@
   "pwa": {
     "updateReady": "A new version is ready.",
     "reload": "Reload",
-    "offline": "You are offline. Saving and loading resume once you reconnect."
+    "offline": "You are offline. Saving and loading resume once you reconnect.",
+    "syncPending": "{{count}} changes have not reached the server yet. They are kept on this device and retried automatically."
   }
 }

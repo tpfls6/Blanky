@@ -498,9 +498,88 @@ interface WidgetProps<C> {
 | 결제 정책 위반 | 앱 스토어 제재 | Android 앱 안에서는 Play Billing만 쓴다. 웹 결제 안내 방식은 정책을 확인한 뒤 정한다 |
 | 다른 세션의 진행 중 변경(Store, Themes, Reading) | 충돌 | P5 착수 전 해당 변경이 병합됐는지 확인한다 |
 
-## 8. 미확인 사항 (검증 필요)
-- 일기에 기분(mood) 필드가 있는지(위젯 19).
-- 유료 테마 에셋이 public RLS로 실제로 노출되는지.
-- `publish_template` 경로로 게시한 diary/reading/memo 템플릿이 실제로 페이지 타입을 잃는지.
-- `scripts/workspace-builder-test.mjs`가 현재 UI와 맞지 않는지(실행해 확인해야 함).
-- 운영 환경 클라이언트 버전 분포(P0 대기 기간 산정에 필요). 지금은 버전을 수집하지 않으므로 P0에서 앱 버전 기록을 추가할 것을 검토한다.
+## 8. 확정 결정사항 (2026-11-30)
+- **메모 저장**: 별도 테이블을 만들지 않고 `custom_records`를 재사용한다. 일기의 `blanky:system:diary:v1` marker 패턴을 따르며, 기존 localStorage 메모는 서버로 안전하게 이전한다(로컬 원본 보존).
+- **데스크톱**: 공통 코드와 플랫폼 어댑터를 정리한 뒤 Tauri 기반 개발을 검토한다(P6 이후).
+- **버전 호환**: 2~4주 대기를 일괄 적용하지 않는다. 실제 사용자 수, 사용 중인 앱 버전, 업데이트 현황을 확인한 뒤 전환 방식을 정한다.
+
+## 9. 사전 검증 결과 (2026-11-30)
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 유료 테마 에셋 무단 접근 | **가능(정책상 취약)**. `themes_read`는 공개 테마의 `theme_package` jsonb를 가격과 무관하게 읽게 한다. `theme-assets`/`theme-previews` 버킷의 `can_read_theme_object`도 가격을 확인하지 않는다. `theme-packages` 버킷만 무료·소유·설치 여부를 확인한다. 운영 DB의 유료 테마는 **0개**라 현재 실제 노출은 없다 | `20261007150000_theme_store.sql:15`, `20261007170000_theme_packages.sql:36-49`, 운영 조회 |
+| 템플릿 게시·설치 시 페이지 종류 유지 | **유지되지 않음**. `publish_template(_version)`의 snapshot에 `pageType`/`fieldLabels`가 없고, `install_template`도 `template`/`field_labels`를 쓰지 않는다. diary·reading·memo 페이지를 게시하면 빈 일반 페이지로 설치된다. 로컬 모드와 공식 템플릿은 클라이언트 snapshot을 쓰므로 영향이 없다. 운영 DB의 사용자 게시 리스팅은 **0개** | `20261027160000_template_marketplace.sql:191-200,306-326` |
+| 일기 기분 필드 | **있음**. `DiaryEntry.mood?: string`, 선택지는 `pages/Diary/diaryChoices.ts`. 위젯 19(기분 캘린더)를 구현할 수 있다 | `src/types/records.ts:36` |
+| 기존 페이지 빌더 브라우저 테스트 | **무효(stale)**. `scripts/workspace-builder-test.mjs`가 없어진 생성 마법사("wizard kinds")에서 시간 초과로 실패한다. P3에서 편집 모드와 함께 다시 작성한다 | 실행 결과 |
+| 데이터 백업·마이그레이션 | **가능**. `supabase db dump --linked`로 스키마 덤프에 성공했고, `--data-only`로 데이터 백업도 된다. 로컬 Supabase(Docker)에서 전체 마이그레이션 재적용과 pgTAP 실행에 성공했다. 메모와 레이아웃은 서버가 아니라 기기 localStorage에 있으므로, 이전은 클라이언트에서 업로드하고 원본을 보존하는 방식이 백업 역할을 한다 | 실행 결과 |
+| 사용자·버전 현황 | 계정 15개, 최근 30일 로그인 13명, `user_pages` 5행, `custom_records` 23행. **앱 버전은 수집하지 않아 확인할 수 없다** | 운영 읽기 전용 조회 |
+| 플랫폼 중복·의존성 | Capacitor 분기는 1곳(`register.ts:33`), 폼팩터 분기는 `PHONE_QUERY` 20여 곳 + `IconPicker` 639px 하드코딩 1곳. 모바일 전용 컴포넌트 5종(1.1 참고). Android 네이티브 의존성은 `@capacitor/android`·`core`뿐이다. 웹·PWA·Android의 런타임 코드는 사실상 같다 | 1.1 참고 |
+| 기존 SQL 테스트 | `template_marketplace.sql` 10번("install count is protected")은 이번 변경과 무관한 테이블에서 실패한다(기존 실패로 추정) | 로컬 pgTAP |
+
+## 10. 진행 기록
+- **1단계(데이터 손실 방지)** 구현:
+  - `services/outbox.ts`: 영속 대기열. 키별로 병합하되 순서를 유지하고, 재시도 백오프 후에도 계속 실패하면 stalled로 표시한다. 대기열 항목은 버리지 않는다.
+  - `mirror.ts`가 이 outbox를 쓰도록 바꿨다.
+  - 서버 데이터를 불러와 병합할 때 아직 전송되지 않은 변경(삭제 포함)이 서버 사본에 덮이지 않게 했다.
+  - 새 스키마 페이지는 읽기 전용으로 열리며 원본을 보존한다(`isPageLocked`).
+  - 서버 트리거 `user_pages_keep_schema`가 스키마 버전을 낮추는 저장을 거부한다. 마이그레이션 파일은 로컬에서만 검증했고 **운영에는 미적용**이다.
+- **2단계(메모·레이아웃 서버 저장, 기기 간 동기화)** 구현. DB 스키마는 변경하지 않았다.
+  - 메모는 계정별 시스템 레코드 타입(`blanky:system:memo:v1`)의 `custom_records`로 저장한다. 레거시 비 UUID id는 고정 UUID로 매핑하고 `values.sourceId`에 원래 id를 둔다.
+  - 레이아웃도 `blanky:system:layout:v1` 레코드 1건으로 저장한다. **설계 4.4의 `user_pages` 시스템 행 대신 이 방식을 택했다.** `user_pages.kind` check 제약을 바꾸는 마이그레이션을 피하기 위해서다.
+  - 공통 헬퍼는 `packages/api/src/systemRecords.ts`이고, 일기 저장소도 이 헬퍼를 쓰도록 바꿨다(생성되는 id는 동일).
+  - 동기화 규칙(`src/state/systemSync.ts`):
+    - 처음 동기화할 때 로컬 메모를 1회 업로드한다. localStorage 원본은 유지한다.
+    - 아직 전송 대기 중인 로컬 변경이 우선한다. 그다음은 최신본이 우선한다.
+    - 다른 기기에서 삭제된 메모는 이 기기의 휴지통으로 옮긴다.
+    - 앱이 포그라운드로 돌아오거나 다시 온라인이 되면(30초 간격 제한) 다시 불러온다.
+  - 롤백: 클라이언트만 이전 버전으로 되돌리면 된다. 로컬 원본이 남아 있고, 서버 레코드는 시스템 타입이라 UI에 노출되지 않는다.
+- **3단계(공통 로직·플랫폼 정리)**: 범위를 줄여 진행했다.
+  - `src/platform/`을 추가했다. 네이티브 여부, PWA 여부, 외부 공개 URL, 인증 리디렉트를 한곳에서 판단한다.
+  - Capacitor 직접 참조와 `window.location.origin` 외부 링크 6곳을 이 모듈로 옮겼다.
+    - **동작 변화(Android 앱만)**: 초대 링크, 공유 링크, 가입 확인 메일 리디렉트가 `https://localhost` 대신 배포 주소(`VITE_PUBLIC_APP_URL`, 기본 myblanky.vercel.app)를 가리킨다.
+    - Google OAuth 리디렉트는 8단계(딥링크)에서 바꾼다.
+  - 죽은 코드(`workspace/Sources.tsx`, `BLANKY_SOURCES`)와 Expo 주석을 제거했다.
+  - `packages/scheduling` 상대경로 import는 **유지**한다. node 단위 테스트가 Vite alias를 해석하지 못하기 때문이다(기술 부채 1.6의 판단을 정정).
+  - `packages/core` 신설은 4단계(위젯 레지스트리)에서 실제 소비자가 생길 때 진행한다.
+- 브라우저 회귀 결과:
+  - 기존 실패(기준 커밋 4d7f872에서도 동일): `mobile-ux-browser-test`(tab-header-alignment, nav-more-current, desktop-unchanged), `shared-calendar-browser-test`("realtime insert on member").
+  - `shared-calendar-browser-test`의 "member is notified on the phone" 단계는 데스크톱 사이드바 벨만으로 대기 조건이 충족되는 경쟁 조건이 있다. 모바일 헤더가 그려지기 전에 검사하면 실패한다(테스트 측 타이밍 문제, 기능 정상 확인).
+- **보완 작업(2026-11-30, 2차)**
+  - 유료 테마
+    - 유료 공개 테마의 행(패키지·CSS)은 제작자와 권한 보유자(`user_themes`)만 읽는다. 이 권한은 클라이언트가 직접 만들 수 없다.
+    - 스토어 목록은 `store_paid_themes()`가 패키지가 빠진 필드만 돌려준다.
+    - Storage는 `theme_object_allowed()`가 권한을 판정한다. 미리보기는 공개, 에셋과 패키지는 권한이 필요하다.
+  - 템플릿 페이지 종류
+    - `publish_template(_version)` snapshot에 `pageType`과 `fieldLabels`를 넣는다. 일기·독서·메모 항목은 게시하지 않는다.
+    - `install_template`이 `template`과 `field_labels`를 저장하고 페이지 레코드 타입을 만든다.
+  - 앱 버전 기록
+    - `client_devices` 테이블(기기 무작위 id, 빌드, 플랫폼, 시각)에 기록한다.
+    - `user_preferences`는 쓰지 않았다. 행이 바뀌면 플래너 승인이 초기화되기 때문이다(`lock_planner_owner`).
+    - **구버전 앱은 기록하지 않는다.** 따라서 "최근 접속했는데 기기 행이 없는 계정"이 구버전 사용자다.
+  - **구버전 저장 차단 강화(중요)**
+    - 호환성 테스트에서 실제 구버전(배포본 4b98aa8)이 v2 페이지를 저장하면 `schema_version`은 2로 둔 채 블록만 비우는 것을 확인했다.
+    - 그래서 페이지 쓰기에만 `x-blanky-page-schema` 헤더를 보내고, 서버 트리거가 헤더 없는 쓰기를 schema 1로 판정해 더 높은 버전 페이지의 수정·삭제를 거부하게 했다.
+    - Edge Function CORS가 헤더를 고정 목록으로 허용하므로 전역 헤더는 쓰지 않는다.
+    - 운영 preflight에서 REST, Storage, Auth가 이 헤더를 허용하는 것을 확인했다.
+  - **v2 설계 규칙(추가)**: v2 데이터는 구버전이 쓰지 않는 새 컬럼(`widgets`, `layouts` 등)에 둔다. 구버전이 이해하지 못하는 블록 타입은 `blocks`에 넣지 않는다.
+  - 기존 테스트 정비
+    - `workspace-builder-test`: 현재 UI(패키지 → 페이지 생성)를 기준으로 다시 작성했다.
+    - `mobile-ux-browser-test`: 일기 헤더에 공통 클래스를 추가했다(제품 수정). 휴지통 등 하위 화면의 뒤로 가기 링크를 반영했고, 헤드리스 포인터 환경의 hover 기대값을 고쳤다.
+    - 독서 상태 필터의 데스크톱 `display:contents`를 복원했다(8beffa9에서 실수로 삭제됨).
+    - `shared-calendar-browser-test`: 폰 편집기 셀렉터를 갱신하고 경쟁 조건을 제거했다.
+    - SQL 테스트: `template_marketplace`(관리자를 겸한 제작자는 트리거 예외), `theme_packages`(깨진 `$$` 인용, Storage의 직접 삭제 금지), `google_calendar_peer`(plan 수 불일치)를 고쳤다.
+- **통합 검증(2026-11-30, 3차)**
+  - 브라우저 회귀: 51개 중 기준 커밋(배포본 4b98aa8)에서도 실패하던 17개를 원인별로 분류했다.
+    - 데스크톱/폰 레이아웃 경계 변경(e508e50, 태블릿 = 폰), 폰 월간 홈 도입, `/` 홈 제거, 다이어리·독서 재디자인으로 낡은 테스트: 해당 테스트를 현재 UI에 맞게 고쳤다.
+    - 헤드리스 Chromium에 hover 포인터가 없는 문제: 기대값을 `matchMedia`에 맞췄다.
+    - 테스트 경쟁 조건(시트 애니메이션 중 클릭, 온보딩 투어의 '다음' 버튼과 충돌): 대기 조건을 보강하고 클릭 범위를 좁혔다.
+  - 이번 브랜치에서만 실패하던 1개(`schedule-draft-sheet`): e508e50의 레이아웃 경계 변경을 반영하지 않은 테스트였다.
+  - **수정하지 않고 남긴 것**
+    - `personalization-browser-test`(실제 AI·운영 테스트 계정 사용): 개별 적용 직후 '다른 기기에서 초안이 변경되었어요' 오탐 알림이 성공 메시지를 가린다. 실제 버그이며 기준 커밋에서도 같다.
+    - `weekly-timetable-browser-test` 마지막 사례: AI가 없는 로컬 모드에서 복합 문장을 메모로 저장하던 동작이 사라졌다. 지금은 'AI 분석이 아직 설정되지 않았어요'만 표시하고, 입력은 유지된다. 제품 결정이 필요하다.
+    - `workspace-pointer-drag-test`: 설치되지 않은 playwright 패키지가 필요하다(환경 문제).
+  - **운영 접근 주의**: 이름에 `live`가 없는 `personalization`, `planner-drafts`, `ai-weekly-edge` 테스트도 운영 Supabase에 임시 테스트 계정을 만들고 지운다. 정리가 끝났는지 확인했다(남은 계정 0개).
+  - 백업 복원: 운영 덤프를 로컬 격리 DB(운영과 같은 마이그레이션 단계)에 복원했다.
+    - 25개 테이블, 836행이 운영과 내용 해시까지 일치했다. `auth.users`는 이후 바뀐 로그인 시각을 빼면 일치한다.
+    - 그 위에 신규 마이그레이션 4개를 적용해도 데이터가 그대로였다.
+    - 검증이 끝난 뒤 로컬 DB를 초기화했다.
+    - 로컬 CLI와 운영의 auth/storage 내부 스키마 버전 차이로, 세션·토큰 같은 일시 데이터와 `storage.buckets` 행은 복원 대상에서 뺐다. 실제 복구는 운영과 같은 버전의 프로젝트에 수행해야 한다.

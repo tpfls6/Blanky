@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { PageBuilder } from '../../features/builder/PageBuilder.tsx'
-import type { UserPage as UserPageModel } from '../../features/builder/schema.ts'
+import { isPageLocked, type UserPage as UserPageModel } from '../../features/builder/schema.ts'
 import { packDiary, packMemo, recordsForPage, unpackDiary, unpackMemo } from '../../features/pages/pageRecords.ts'
 import { createPageReadingRepository } from '../../features/pages/readingPageRepository.ts'
 import { readingService } from '../../services/reading/index.ts'
@@ -110,6 +110,14 @@ function ReadingHost({ page }: { page: UserPageModel }) {
 function Body({ page }: { page: UserPageModel }) {
   const { t } = useI18n()
   const { updateUserPage } = useLibrary()
+  if (isPageLocked(page)) {
+    return (
+      <>
+        <p role="status" className="mb-4 rounded-lg border border-[var(--line)] px-4 py-3 text-sm" data-page-locked>{t('builder.newerVersion')}</p>
+        {page.template ? null : <PageBuilder blocks={page.blocks} editing={false} onChange={() => undefined} />}
+      </>
+    )
+  }
   if (!page.template) {
     return <PageBuilder blocks={page.blocks} editing={false} onChange={(blocks) => updateUserPage(page.id, { blocks })} />
   }

@@ -344,3 +344,5 @@ html.dark .reading-shelf-dialog::backdrop { background:rgb(0 0 0 / 60%); }
 .reading-pd-new-shelf-form[data-chip] { flex-basis:100%; padding:2px 0 0; }
 .reading-pd-new-shelf.reading-pd-tag-add { color:var(--muted); }
 @media(prefers-reduced-motion:reduce) { .reading-add-skeleton i { animation:none; } }
+/* Desktop and tablet: the status filters sit directly in the side list (removed by mistake in 8beffa9). */
+@media (min-width:768px) { .reading-status-filters { display:contents; } }

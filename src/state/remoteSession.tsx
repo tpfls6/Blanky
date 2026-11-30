@@ -5,6 +5,8 @@ import { getSupabaseClient } from '../services/supabase/client.ts'
 import { emailError, passwordError, signupErrors, type SignupInput } from '../utils/account.ts'
 import { SessionContext, type Account, type SignupOutcome } from './useSession.ts'
 import { retainLegacyLibrary } from '../services/auth/legacyLibrary.ts'
+import { publicUrl } from '../platform/index.ts'
+import { touchClientDevice } from '../services/devices/index.ts'
 
 export function RemoteSessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Account | null>(null)
@@ -20,6 +22,7 @@ export function RemoteSessionProvider({ children }: { children: ReactNode }) {
       if (cancelled) return
       const account = authUser ? accountFromAuth(authUser) : null
       if (account) retainLegacyLibrary(account)
+      if (account) void touchClientDevice(account.id).catch(() => undefined)
       if (account) setAuthError('')
       setUser(account); setLoading(false)
     }
@@ -61,7 +64,7 @@ export function RemoteSessionProvider({ children }: { children: ReactNode }) {
     const email = input.email.trim().toLowerCase()
     try {
       const { data, error } = await getSupabaseClient().auth.signUp({ email, password: input.password,
-        options: { data: { name: input.name.trim(), nickname: input.nickname.trim() || input.name.trim() }, emailRedirectTo: window.location.origin } })
+        options: { data: { name: input.name.trim(), nickname: input.nickname.trim() || input.name.trim() }, emailRedirectTo: publicUrl() } })
       if (error) return { error: authErrorMessage(error) }
       const outcome = signupOutcome(data)
       if (outcome === 'exists') return { error: ALREADY_REGISTERED }
@@ -79,7 +82,7 @@ export function RemoteSessionProvider({ children }: { children: ReactNode }) {
   }, [])
   const resendSignup = useCallback(async (email: string) => {
     try {
-      const { error } = await getSupabaseClient().auth.resend({ type: 'signup', email: email.trim().toLowerCase(), options: { emailRedirectTo: window.location.origin } })
+      const { error } = await getSupabaseClient().auth.resend({ type: 'signup', email: email.trim().toLowerCase(), options: { emailRedirectTo: publicUrl() } })
       return error ? authErrorMessage(error) : null
     } catch { return '인증 서버에 연결하지 못했습니다.' }
   }, [])

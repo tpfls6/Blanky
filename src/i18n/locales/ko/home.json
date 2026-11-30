@@ -16,6 +16,8 @@
   "changedEvent": "{{title}} 일정을 변경했어요.",
   "changedTask": "{{title}} 할 일을 변경했어요.",
   "saveFailed": "저장하지 못했어요. 다시 시도해 주세요.",
+  "saveAsMemo": "메모로 저장",
+  "memoFallbackHint": "입력은 그대로 두었어요. 메모로 남기려면 메모로 저장을 눌러 주세요.",
   "toastSaved": "저장했어요.",
   "toastSavedCount": "{{count}}개 저장했어요.",
   "toastSavedReview": "{{count}}개 저장했어요. 확인이 필요한 항목이 있어요.",

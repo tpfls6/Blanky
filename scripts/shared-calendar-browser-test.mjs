@@ -172,7 +172,8 @@ try {
 
   await step('member is notified on the phone and accepts', async () => {
     await member.go('/schedule')
-    await member.wait('document.querySelector("[data-notification-bell] [data-unread]")', 'unread badge', 20000)
+    // The desktop sidebar bell is in the DOM on phones too; wait for the phone header's own bell.
+    await member.wait('document.querySelector(".mcal-head [data-notification-bell] [data-unread]")', 'unread badge', 20000)
     const bellSize = await member.evaluate(`(() => {
       const bell = document.querySelector('.mcal-head [data-notification-bell] button')
       const { width, height } = bell.getBoundingClientRect()
@@ -214,9 +215,10 @@ try {
   await step('member edits it; owner receives the change and a notification', async () => {
     await member.evaluate(`[...document.querySelectorAll('button:not(.notification-item)')].find(b => b.textContent.includes(${q(title)})).click()`)
     await member.wait('document.querySelector("[data-calendar-info]")', 'calendar info in editor')
-    await member.evaluate(`(() => { const label = [...document.querySelectorAll('form label')].find(l => l.textContent.trim().startsWith('제목')); const el = label.querySelector('input');
+    // The phone editor (MobileDraftPage) has an aria-labelled title field and an icon-only save button.
+    await member.evaluate(`(() => { const el = document.querySelector('input[aria-label="제목"]') ?? [...document.querySelectorAll('form label')].find(l => l.textContent.trim().startsWith('제목'))?.querySelector('input');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${q(renamed)}); el.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-    await member.clickText('저장')
+    await member.evaluate(`(document.querySelector('button[aria-label="저장"]') ?? [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '저장')).click()`)
     await member.wait('!document.querySelector("[data-calendar-field]")', 'member editor closed', 15000)
     await member.wait(member.has(renamed), 'member saved')
     await owner.wait(owner.has(renamed), 'realtime update on owner', 15000)
@@ -253,8 +255,8 @@ try {
     const insert = await people.member.client.from('schedules').insert({ user_id: people.member.id, calendar_id: calendarId, title: 'viewer insert', date: today })
     assert.ok(insert.error, 'viewer insert must fail')
     await member.shot('07-mobile-viewer-readonly.png')
-    // On phones the detail is a full-page sheet closed with its back button.
-    await member.click('dialog[open].schedule-draft-panel button[aria-label="뒤로"]')
+    // On phones the detail is the full-page editor (MobileDraftPage), closed with its ✕ button.
+    await member.click('header button.mcal-ib[aria-label="닫기"]')
   })
 
   await step('guest opens the invite link signed out, logs in and joins', async () => {

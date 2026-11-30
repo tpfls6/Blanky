@@ -151,10 +151,12 @@ try {
   // 5. Phone width: editor with scope + repeat fits without horizontal scroll.
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 900, deviceScaleFactor: 1, mobile: true })
   await navigate(base + '/schedule')
-  await wait(`!!document.querySelector('[aria-label="2026-11-13"]')`, 'phone calendar')
-  await pick('2026-11-13')
-  await wait(`!!document.querySelector('[data-day-tasks="2026-11-13"] [data-day-task] button[title]')`, 'phone day tasks')
-  await openOn('2026-11-13')
+  // Phones show the month grid; picking a day fills the day sheet, and a task opens the full-screen editor.
+  await wait(`!!document.querySelector('[data-calendar-cell="2026-11-13"]')`, 'phone calendar')
+  await evaluate(`document.querySelector('[data-calendar-cell="2026-11-13"]').click()`); await pause(300)
+  await wait(`!!document.querySelector('.mcal-sheet [data-day-task] .mcal-trow-title')`, 'phone day tasks')
+  await evaluate(`document.querySelector('.mcal-sheet [data-day-task] .mcal-trow-title').click()`)
+  await wait('!!document.querySelector("[data-series-scope]")', 'scope picker on phone')
   await pause(400)
   assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), true, 'no horizontal scroll on phone')
   assert.equal(await evaluate('(() => { const r = document.querySelector("[data-series-scope]").getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1 })()'), true, 'scope picker inside the screen')

@@ -14,11 +14,12 @@ import { freshLibrary } from '../data/freshLibrary.ts'
 import { cloneBlock, coerceRecordType, selfCheckRecords, structureKey, type CustomRecordType } from '../features/records/schema.ts'
 import { forkCollections, snapshotCollections } from '../features/workspace/templates.ts'
 import { DEFAULT_SWATCH } from '../constants/swatches.ts'
-import { cloneBlocks, createPage, normalizePages, touchPage, type BuilderBlock, type UserPage } from '../features/builder/schema.ts'
+import { cloneBlocks, createPage, isPageLocked, normalizePages, touchPage, type BuilderBlock, type UserPage } from '../features/builder/schema.ts'
 import { pageTypeMarker, type PageTemplateKind } from '../features/pages/templates.ts'
 import { listUserPages, upsertUserPage } from '../services/pages/index.ts'
 import { getAllCustomRecords, getCustomRecordTypes } from '../services/records/index.ts'
-import { normalizeLayouts, normalizePageGaps, type PageBlock, type PageId } from '../features/pages/layout.ts'
+import { normalizeLayouts, normalizePageGaps, type PageBlock, type PageGaps, type PageId, type PageLayouts } from '../features/pages/layout.ts'
+import { diffMemos, memoSignature, mergeLayout, mergeMemos } from './systemSync.ts'
 import {
   type Book,
   type BookStatus,
@@ -49,6 +50,13 @@ import { flushSync } from 'react-dom'
 import { commitSeriesChange, firstOccurrence, isRecurring, planOccurrenceEdit, seriesKey } from '../features/schedule/seriesEdit.ts'
 import { repeatsOn } from '../../packages/types/src/recurrence.ts'
 import {
+  bindMirror,
+  fetchSystemData,
+  hasPendingWrite,
+  mirrorLayoutSave,
+  mirrorMemoDelete,
+  mirrorMemoSave,
+  systemSyncTypeIds,
   mirrorCategoryCreate,
   mirrorCategoryDelete,
   mirrorCategoryReorder,
@@ -142,12 +150,20 @@ function loadStoredLibrary(userId: string): LibraryData {
       settings,
       pageLayouts: normalizeLayouts(data.pageLayouts),
       pageGaps: normalizePageGaps(data.pageGaps),
+      layoutUpdatedAt: typeof data.layoutUpdatedAt === 'string' ? data.layoutUpdatedAt : '',
       customPages: normalizePages(data.customPages),
       pageTemplates: normalizePages(data.pageTemplates),
     }
   } catch {
     return withFirstLocale(freshLibrary())
   }
+}
+
+/** Applies a built-in page layout change and queues it for the user's other devices. */
+function withLayout(current: LibraryData, pageLayouts: PageLayouts, pageGaps: PageGaps): LibraryData {
+  const layoutUpdatedAt = new Date().toISOString()
+  mirrorLayoutSave({ layouts: pageLayouts, gaps: pageGaps, updatedAt: layoutUpdatedAt })
+  return { ...current, pageLayouts, pageGaps, layoutUpdatedAt }
 }
 
 function withFirstLocale(data: LibraryData): LibraryData {
@@ -214,6 +230,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setData(userId ? loadLibrary(userId) : freshLibrary())
   }
 
+  // Layout effect so the queue belongs to this user before any other effect can write.
+  useLayoutEffect(() => {
+    bindMirror(userId)
+  }, [userId])
+
   useLayoutEffect(() => {
     if (!userId) {
       document.documentElement.classList.remove('dark')
@@ -225,6 +246,23 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     touchDeviceLocale(userId, data.settings.locale)
     writeGuestLocale(data.settings.locale)
   }, [userId, data.settings])
+
+  // Bumped when the app returns to the foreground or the connection comes back, to pull other devices' changes.
+  const [syncTick, setSyncTick] = useState(0)
+  useEffect(() => {
+    let last = Date.now()
+    const refresh = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 30_000) return
+      last = Date.now()
+      setSyncTick((tick) => tick + 1)
+    }
+    window.addEventListener('online', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('online', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
 
   const [diaryError, setDiaryError] = useState('')
   const [diaryLoading, setDiaryLoading] = useState(Boolean(userId))
@@ -841,7 +879,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       }
     })
     mirrorCategoryDelete(id)
-    for (const record of affectedRecords) mirrorRecordSave({ ...record, values: { ...record.values, categoryId: '' } }, false)
+    for (const record of affectedRecords) mirrorRecordSave({ ...record, values: { ...record.values, categoryId: '' } })
   }, [data.categories, data.records])
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
@@ -1091,7 +1129,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         ],
       }
     })
-    if (stored) mirrorRecordSave({ id, typeId, title, values: input.values, templateVersion }, true)
+    if (stored) mirrorRecordSave({ id, typeId, title, values: input.values, templateVersion })
     return id
   }, [data.recordTypes])
 
@@ -1109,7 +1147,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         return { ...item, title, values: patch.values, updatedAt: new Date().toISOString() }
       }),
     }))
-    if (found) mirrorRecordSave({ id, typeId: saved.typeId, title, values: patch.values, templateVersion: saved.templateVersion }, false)
+    if (found) mirrorRecordSave({ id, typeId: saved.typeId, title, values: patch.values, templateVersion: saved.templateVersion })
   }, [])
 
   const removeRecord = useCallback((id: string) => {
@@ -1195,7 +1233,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       if (row.kind === 'record') {
         const record = asCustomRecord(row.payload)
         if (!record || current.records.some((item) => item.id === record.id)) return { ...current, trash: next }
-        mirrorRecordSave({ id: record.id, typeId: record.typeId, title: record.title, values: record.values, templateVersion: record.templateVersion }, true)
+        mirrorRecordSave({ id: record.id, typeId: record.typeId, title: record.title, values: record.values, templateVersion: record.templateVersion })
         return { ...current, trash: next, records: [record, ...current.records] }
       }
       return { ...current, trash: next }
@@ -1211,11 +1249,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const setPageLayout = useCallback((pageId: PageId, blocks: PageBlock[]) => {
-    setData((current) => ({ ...current, pageLayouts: { ...current.pageLayouts, [pageId]: blocks } }))
+    setData((current) => withLayout(current, { ...current.pageLayouts, [pageId]: blocks }, current.pageGaps))
   }, [])
 
   const setPageGap = useCallback((pageId: PageId, gap: number) => {
-    setData((current) => ({ ...current, pageGaps: { ...current.pageGaps, [pageId]: gap } }))
+    setData((current) => withLayout(current, current.pageLayouts, { ...current.pageGaps, [pageId]: gap }))
   }, [])
 
   const resetPageLayout = useCallback((pageId: PageId) => {
@@ -1224,13 +1262,15 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       const pageGaps = { ...current.pageGaps }
       delete pageLayouts[pageId]
       delete pageGaps[pageId]
-      return { ...current, pageLayouts, pageGaps }
+      return withLayout(current, pageLayouts, pageGaps)
     })
   }, [])
 
   useEffect(() => {
     if (!userId || !isSupabaseConfigured) return
     let cancel = false
+    // Memos and layouts sync on their own (below); keep their system records out of the record list.
+    const systemTypes = new Set(systemSyncTypeIds(userId))
     void Promise.all([listUserPages('page'), listUserPages('template'), getCustomRecordTypes(), getAllCustomRecords()]).then(([pages, templates, types, remoteRecords]) => {
       if (cancel) return
       setData((current) => {
@@ -1238,7 +1278,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           const map = new Map(local.map((item) => [item.id, item]))
           for (const row of remote) {
             const existing = map.get(row.id)
-            if (!existing || row.updatedAt >= existing.updatedAt) map.set(row.id, row)
+            // A local change still queued for the server (including a delete) wins over the older server copy.
+            if (hasPendingWrite('page', row.id)) continue
+            // A copy from a newer app version replaces an older local one, which this app must not save over it.
+            if (!existing || row.updatedAt >= existing.updatedAt || row.schemaVersion > existing.schemaVersion) map.set(row.id, row)
           }
           return [...map.values()].sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt))
         }
@@ -1260,6 +1303,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           }
         }
         for (const item of types) {
+          if (systemTypes.has(item.id) || hasPendingWrite('recordType', item.id)) continue
           const next = coerceRecordType({
             id: item.id,
             name: item.name,
@@ -1276,6 +1320,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         }
         const records = new Map(current.records.map((item) => [item.id, item]))
         for (const item of remoteRecords) {
+          if (systemTypes.has(item.recordTypeId) || hasPendingWrite('record', item.id)) continue
           records.set(item.id, {
             id: item.id,
             typeId: item.recordTypeId,
@@ -1292,7 +1337,67 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     return () => {
       cancel = true
     }
-  }, [userId])
+  }, [userId, syncTick])
+
+  // Memos and built-in page layouts: kept on the device, merged with the server copy on load and
+  // whenever the app comes back to the foreground, and sent through the outbox when they change.
+  const memoBaseline = useRef<Map<string, string> | null>(null)
+  useEffect(() => {
+    memoBaseline.current = null
+    if (!userId || !isSupabaseConfigured) return
+    // Track edits from the start, so a memo written before the server answers is queued, not mistaken
+    // for one deleted on another device.
+    memoBaseline.current = new Map(latest.current.memos.map((memo) => [memo.id, memoSignature(memo)]))
+    const migratedKey = 'blanky.memoSynced.' + userId
+    const readMigrated = () => { try { return localStorage.getItem(migratedKey) === '1' } catch { return false } }
+    let cancel = false
+    void fetchSystemData().then((remote) => {
+      if (cancel) return
+      const current = latest.current
+      const migrated = readMigrated()
+      const pending = (id: string) => hasPendingWrite('memo', id)
+      const merged = mergeMemos({ local: current.memos, remote: remote.memos, pending, migrated })
+      // Memos this device had before syncing are uploaded once; the queue keeps them until the server has them.
+      const firstUpload = migrated ? [] : current.memos.filter((memo) => !pending(memo.id) && !remote.memos.some((row) => row.id === memo.id))
+      for (const memo of [...merged.upload, ...firstUpload]) mirrorMemoSave(memo)
+      memoBaseline.current = new Map(merged.memos.map((memo) => [memo.id, memoSignature(memo)]))
+      if (!migrated) { try { localStorage.setItem(migratedKey, '1') } catch { /* uploaded again next load; saves are idempotent */ } }
+      const layout = mergeLayout({ layouts: current.pageLayouts, gaps: current.pageGaps, updatedAt: current.layoutUpdatedAt ?? '' }, remote.layout, hasPendingWrite('layout', ''))
+      if (layout.upload) mirrorLayoutSave({ ...layout.state, updatedAt: layout.state.updatedAt || new Date().toISOString() })
+      const trashed = new Set(merged.trashed.map((memo) => memo.id))
+      setData((state) => {
+        // Memos added, edited or deleted here while the server answered keep this device's version;
+        // the diff effect sends those changes.
+        const now = new Map(state.memos.map((memo) => [memo.id, memo]))
+        const before = new Map(current.memos.map((memo) => [memo.id, memo]))
+        const touched = (id: string) => now.get(id) !== before.get(id)
+        const memos = [
+          ...state.memos.filter((memo) => touched(memo.id)),
+          ...merged.memos.filter((memo) => !touched(memo.id) && !(before.has(memo.id) && !now.has(memo.id))),
+        ]
+        let trash = state.trash
+        for (const memo of merged.trashed) if (!touched(memo.id)) trash = withTrash({ ...state, trash }, toTrash('memo', memo, memo.title))
+        const layoutUntouched = state.pageLayouts === current.pageLayouts && state.pageGaps === current.pageGaps
+        return {
+          ...state,
+          memos: memos.filter((memo) => !trashed.has(memo.id) || touched(memo.id)),
+          trash,
+          ...(layoutUntouched && !layout.upload && layout.state !== null && remote.layout === layout.state
+            ? { pageLayouts: layout.state.layouts, pageGaps: layout.state.gaps, layoutUpdatedAt: layout.state.updatedAt }
+            : {}),
+        }
+      })
+    }).catch(() => undefined) // Offline or server error: work locally; changes are queued by the diff effect.
+    return () => { cancel = true }
+  }, [userId, syncTick])
+
+  useEffect(() => {
+    const baseline = memoBaseline.current
+    if (!baseline) return
+    const { save, remove } = diffMemos(baseline, data.memos)
+    for (const memo of save) mirrorMemoSave(memo)
+    for (const id of remove) mirrorMemoDelete(id)
+  }, [data.memos])
 
   const addUserPage = useCallback((input: { name?: string; icon?: string; blocks?: BuilderBlock[]; template?: PageTemplateKind; fieldLabels?: Record<string, string> }) => {
     const page = createPage(input.name ?? '새 페이지', input.icon ?? 'StickyNote', input.blocks ?? [], data.customPages.length)
@@ -1328,7 +1433,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setData((current) => ({
       ...current,
       customPages: current.customPages.map((item) => {
-        if (item.id !== id) return item
+        if (item.id !== id || isPageLocked(item)) return item
         const next = touchPage(item, patch)
         saved.value = next
         return next
@@ -1362,7 +1467,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const duplicateUserPage = useCallback((id: string) => {
     const source = data.customPages.find((item) => item.id === id)
-    if (!source) return null
+    if (!source || isPageLocked(source)) return null
     const forked = source.template ? { blocks: [] as BuilderBlock[], collections: [] as CustomRecordType[] } : forkCollections(source.blocks, data.recordTypes)
     const copy = createPage(`${source.name} 복사본`, source.icon, forked.blocks, data.customPages.length)
     copy.description = source.description
@@ -1450,7 +1555,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const savePageTemplate = useCallback((pageId: string, name?: string) => {
     const source = data.customPages.find((item) => item.id === pageId)
-    if (!source) return null
+    if (!source || isPageLocked(source)) return null
     const collections = snapshotCollections(source.blocks, data.recordTypes)
     const template = { ...createPage(name?.trim() || source.name, source.icon, cloneBlocks(source.blocks), data.pageTemplates.length), collections }
     setData((current) => ({ ...current, pageTemplates: [...current.pageTemplates, template] }))
@@ -1514,7 +1619,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         })
       }
       for (const item of input.collections) mirrorRecordTypeSave(item)
-      for (const item of input.records) mirrorRecordSave({ id: item.id, typeId: item.typeId, title: item.title, values: item.values, templateVersion: item.templateVersion }, true)
+      for (const item of input.records) mirrorRecordSave({ id: item.id, typeId: item.typeId, title: item.title, values: item.values, templateVersion: item.templateVersion })
       mirrorPageSave(input.page)
     }
     return input.page.id

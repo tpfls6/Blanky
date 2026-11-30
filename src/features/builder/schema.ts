@@ -1,6 +1,8 @@
 import { coerceFieldLabels, coerceTemplate, type PageTemplateKind } from '../pages/templates.ts'
 import { coerceRecordType, type CustomRecordType } from '../records/schema.ts'
 
+// Raise this whenever a page can hold blocks, props or fields an older app would not keep.
+// Older apps open pages with a higher version read-only (isPageLocked) instead of saving a stripped copy.
 export const SCHEMA_VERSION = 1
 
 export const CONTENT_TYPES = [
@@ -80,6 +82,13 @@ export type UserPage = {
   fieldLabels: Record<string, string>
   createdAt: string
   updatedAt: string
+  /** The untouched stored page when it comes from a newer schema; kept so nothing is lost locally. */
+  raw?: Record<string, unknown>
+}
+
+/** True for pages written by a newer app version. They are shown best-effort and never saved. */
+export function isPageLocked(page: Pick<UserPage, 'schemaVersion'>) {
+  return page.schemaVersion > SCHEMA_VERSION
 }
 
 export type PageTemplate = {
@@ -170,8 +179,11 @@ export function coerceBlock(value: unknown): BuilderBlock | null {
 }
 
 export function coercePage(value: unknown): UserPage | null {
-  const row = asRecord(value)
+  const outer = asRecord(value)
+  // A locked page saved locally carries its original under `raw`; read from that, not the stripped copy.
+  const row = asRecord(outer?.raw) ?? outer
   if (!row || typeof row.id !== 'string' || typeof row.name !== 'string') return null
+  const newer = typeof row.schemaVersion === 'number' && row.schemaVersion > SCHEMA_VERSION
   const blocks = Array.isArray(row.blocks) ? row.blocks.flatMap((item) => {
     const next = coerceBlock(item)
     return next ? [next] : []
@@ -194,6 +206,7 @@ export function coercePage(value: unknown): UserPage | null {
     fieldLabels: coerceFieldLabels(row.fieldLabels ?? row.field_labels, coerceTemplate(row.template)),
     createdAt: typeof row.createdAt === 'string' ? row.createdAt : new Date().toISOString(),
     updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : new Date().toISOString(),
+    ...(newer ? { raw: JSON.parse(JSON.stringify(row)) as Record<string, unknown> } : {}),
   }
 }
 

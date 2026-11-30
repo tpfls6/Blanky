@@ -118,7 +118,8 @@ try {
   assert.equal(await evaluate('getComputedStyle(document.querySelector("[data-timeline-id=short1] .schedule-card-title")).webkitLineClamp'),'1');
   const checkNoCollisions = async () => assert.equal(await evaluate(`(()=>{const rows=[...document.querySelectorAll('[data-timeline-id]')].map(e=>({id:e.dataset.timelineId,r:e.getBoundingClientRect()}));return rows.every((a,i)=>rows.slice(i+1).every(b=>a.r.bottom<=b.r.top+.5||b.r.bottom<=a.r.top+.5||a.r.right<=b.r.left+.5||b.r.right<=a.r.left+.5))})()`),true);
   await checkNoCollisions();
-  for (const width of [390,768,1440]) {
+  // Desktop widths only: below 1024px the phone month home replaces this timeline (see mobile-layout-browser-test).
+  for (const width of [1024,1440]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<700});await pause(150);
     assert.equal(await evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),true,'no page overflow '+width);
     assert.equal(await evaluate('(()=>{const s=document.querySelector(".schedule-timeline-scroll");return s.scrollWidth<=s.clientWidth+1})()'),true,'no timeline horizontal scroll '+width);
@@ -155,7 +156,8 @@ try {
   await escape(); await pause(100)
   await wait(dialogs + '===' + before, 'details closed again')
   // Truncated title expands in place without opening details, and collapses on a second click.
-  await send('Emulation.setDeviceMetricsOverride',{width:390,height:900,deviceScaleFactor:1,mobile:true});await pause(150)
+  // Narrowest desktop width (below 1024px the phone month home replaces this timeline).
+  await send('Emulation.setDeviceMetricsOverride',{width:1024,height:900,deviceScaleFactor:1,mobile:false});await pause(150)
   await evaluate(`(()=>{const t=document.querySelector('[data-timeline-id=short2] .schedule-card-title');return t.scrollWidth>t.clientWidth||t.scrollHeight>t.clientHeight})()`).then(v=>assert.equal(v,true,'title is truncated'))
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-timeline-id=short2] .schedule-card-title')).textOverflow`),'ellipsis')
   await evaluate(`document.querySelector('[data-timeline-id=short2] .schedule-card-title').click()`)

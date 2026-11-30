@@ -1,7 +1,7 @@
 // Registers /sw.js in production builds and reports when a new version waits.
 // The waiting worker only takes over after the user chooses to reload, so a
 // half-filled form is never swapped out under them.
-import { Capacitor } from '@capacitor/core'
+import { isNativeApp } from '../platform/index.ts'
 
 type Listener = () => void
 
@@ -30,7 +30,7 @@ export function applyUpdate() {
 
 export function registerServiceWorker() {
   // The Android app ships its files inside the APK, so it needs no offline cache or update prompt.
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator) || Capacitor.isNativePlatform()) return
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator) || isNativeApp()) return
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then((registration) => {
       const track = (worker: ServiceWorker | null) => {

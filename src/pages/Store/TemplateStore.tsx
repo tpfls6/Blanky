@@ -10,6 +10,7 @@ import { TEMPLATE_CATEGORIES, type TemplateListing, type TemplateSnapshot } from
 import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { isSupabaseConfigured } from '../../services/supabase/client.ts'
+import { publicUrl } from '../../platform/index.ts'
 import { useLibrary } from '../../state/useLibrary.ts'
 import { useSession } from '../../state/useSession.ts'
 import {
@@ -264,7 +265,7 @@ export function TemplateDetailPage() {
   const guide = listing.snapshot.guide.trim()
   const fields = listing.snapshot.pageType ? [t(`custom.kind.${listing.snapshot.pageType}`)] : listing.snapshot.collections.flatMap((item) => item.blocks.map((block) => block.props.label).filter(Boolean)) as string[]
   const byCreator = state.listings.filter((item) => item.status === 'published' && item.creatorId === listing.creatorId).length
-  const share = () => void navigator.clipboard.writeText(window.location.origin + sharePath(listing.id)).then(() => say(t('templates.copied')))
+  const share = () => void navigator.clipboard.writeText(publicUrl(sharePath(listing.id))).then(() => say(t('templates.copied')))
   const install = () => {
     if (!user) return
     setBusy(true)

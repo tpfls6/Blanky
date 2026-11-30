@@ -198,6 +198,8 @@ export type LibraryData = {
   settings: Settings
   pageLayouts: PageLayouts
   pageGaps: PageGaps
+  /** When the built-in page layouts last changed on this device; '' before layouts synced. */
+  layoutUpdatedAt?: string
   customPages: UserPage[]
   pageTemplates: UserPage[]
 }

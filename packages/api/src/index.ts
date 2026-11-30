@@ -43,6 +43,7 @@ export * from './themeRepository.ts'
 export * from './templateRepository.ts'
 
 export { createDiaryRepository, diaryTitle, mapDiaryRecord } from './diaryRepository.ts'
+export { createSystemRecordStore, LAYOUT_KIND, LAYOUT_TYPE_MARKER, MEMO_KIND, MEMO_TYPE_MARKER, systemRecordId, systemTypeId } from './systemRecords.ts'
 export type { DiaryRecord } from './diaryRepository.ts'
 
 export * from './readingRepository.ts'

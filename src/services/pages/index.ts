@@ -1,7 +1,11 @@
 import { AppError, mapDbError, type Database } from '@blanky/api'
-import { coercePage, type UserPage } from '../../features/builder/schema.ts'
+import { coercePage, SCHEMA_VERSION, type UserPage } from '../../features/builder/schema.ts'
 import { getCurrentUserId } from '../auth/index.ts'
 import { getSupabaseClient, isSupabaseConfigured } from '../supabase/client.ts'
+
+// Tells the server which page schema this app understands (user_pages_keep_schema). Sent only on page
+// writes: Edge Functions allow a fixed header list, so a global header would break their CORS preflight.
+const PAGE_SCHEMA_HEADER = 'x-blanky-page-schema'
 
 type PageRow = {
   id: string
@@ -72,12 +76,12 @@ export async function upsertUserPage(page: UserPage, kind: 'page' | 'template' =
     created_at: page.createdAt,
     updated_at: page.updatedAt,
   }
-  const { error } = await db.from('user_pages').upsert(row)
+  const { error } = await db.from('user_pages').upsert(row).setHeader(PAGE_SCHEMA_HEADER, String(SCHEMA_VERSION))
   if (error) throw new AppError('NETWORK', error.message)
 }
 
 export async function deleteUserPage(id: string): Promise<void> {
   const { db } = await client()
-  const { error } = await db.from('user_pages').delete().eq('id', id)
+  const { error } = await db.from('user_pages').delete().eq('id', id).setHeader(PAGE_SCHEMA_HEADER, String(SCHEMA_VERSION))
   if (error) throw new AppError('NETWORK', error.message)
 }

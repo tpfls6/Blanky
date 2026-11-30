@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(13);
 insert into auth.users(id,email) values
   ('c7000000-0000-0000-0000-000000000001','tpl-a@example.test'),
   ('c7000000-0000-0000-0000-000000000002','tpl-b@example.test');
@@ -33,7 +33,15 @@ select lives_ok($$select public.install_template(
 )$$, 'same request id is idempotent');
 select is((select count(*) from public.user_pages where user_id='c7000000-0000-0000-0000-000000000002'), 1::bigint, 'duplicate request does not create a second page');
 select is((select install_count from public.template_listings where id='10000000-0000-4000-8000-000000000002'), 1, 'install count increments once');
-select throws_ok($$update public.template_listings set install_count=99 where id='10000000-0000-4000-8000-000000000002'$$, 'P0001', null, 'install count is protected');
+-- A user who is neither creator nor admin matches no row (RLS), so nothing changes.
+update public.template_listings set install_count=99 where id='10000000-0000-4000-8000-000000000002';
+select is((select install_count from public.template_listings where id='10000000-0000-4000-8000-000000000002'), 1, 'install count is protected from other users');
+-- A (non-admin) creator can update their own listing, but not its install count (protect_listing_metadata).
+reset role;
+insert into public.template_listings(id,creator_id,creator_name,name,status,current_version) values ('10000000-0000-4000-8000-0000000000b2','c7000000-0000-0000-0000-000000000002','B','B 템플릿','draft',1);
+set local role authenticated;
+set local request.jwt.claim.sub = 'c7000000-0000-0000-0000-000000000002';
+select throws_ok($$update public.template_listings set install_count=99 where id='10000000-0000-4000-8000-0000000000b2'$$, 'P0001', null, 'install count is protected from the creator');
 select is_empty($$select id from public.user_pages where user_id<>auth.uid() and kind='template'$$, 'other users private templates stay hidden');
 select lives_ok($$select public.report_template('10000000-0000-4000-8000-000000000002','spam link')$$, 'published listing can be reported');
 select * from finish();

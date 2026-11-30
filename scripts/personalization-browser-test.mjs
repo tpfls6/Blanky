@@ -85,12 +85,12 @@ try {
   await fill('[data-planner-block] input:not([type])','개인화 승인 작업');
   const confirm=async()=>evaluate('[...document.querySelectorAll("[data-planner-block] input[type=checkbox]")].filter(el=>el.parentElement.textContent.includes("추정 정보")&&!el.checked).forEach(el=>el.click())');
   await confirm();await button('개별 적용');
-  await wait('document.querySelector("section[aria-label]")?.textContent.includes("1개 일정을 적용했어요")','partial save');
+  await wait('[...document.querySelectorAll("section[aria-label]")].some(section=>section.textContent.includes("1개 일정을 적용했어요"))','partial save');
   assert.equal((await session.client.from('schedules').select('id')).data.length,1);
   await button('남은 작업 다시 계획하기');await wait('document.querySelectorAll("[data-planner-block]").length===1','remaining-only preview');
   assert.equal((await session.client.from('schedules').select('id')).data.length,1);
   await confirm();await evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("전체 적용")).click()');
-  await wait('document.querySelector("section[aria-label]")?.textContent.includes("1개 일정을 적용했어요")','remaining save');
+  await wait('[...document.querySelectorAll("section[aria-label]")].some(section=>section.textContent.includes("1개 일정을 적용했어요"))','remaining save');
   const ai=(await session.client.from('schedules').select('*').eq('title','개인화 승인 작업').single()).data;assert.ok(ai);
   await button('닫기');assert.equal(await evaluate('document.querySelector("#home-entry").value'),text);
   const fixed=await session.client.from('schedules').insert({user_id:session.userId,title:'UI 고정 충돌 테스트',kind:'event',date:ai.date,start_time:ai.start_time,end_time:ai.end_time,duration_minutes:30}).select('*').single();assert.equal(fixed.error,null);
@@ -99,7 +99,7 @@ try {
   const before=(await session.client.from('schedules').select('*').order('id')).data;assert.equal(before.length,3);
   await mkdir(resolve('.tmp/ai-tests'),{recursive:true});const screenshot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(resolve('.tmp/ai-tests/personalization-reschedule.png'),Buffer.from(screenshot.data,'base64'));
   await confirm();await evaluate('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("전체 적용")).click()');
-  await wait('document.querySelector("section[aria-label]")?.textContent.includes("1개 일정을 적용했어요")||document.querySelector("section[aria-label] [role=alert]")','reschedule save');
+  await wait('[...document.querySelectorAll("section[aria-label]")].some(section=>section.textContent.includes("1개 일정을 적용했어요"))||document.querySelector("section[aria-label] [role=alert]")','reschedule save');
   const error=await evaluate('document.querySelector("section[aria-label] [role=alert]")?.textContent');assert.ok(!error,error);
   const after=(await session.client.from('schedules').select('*').order('id')).data;assert.equal(after.length,3);assert.deepEqual(after.find(row=>row.id===fixed.data.id),fixed.data);assert.notEqual(after.find(row=>row.id===ai.id).start_time,ai.start_time);
   await navigate(base+'/schedule');await wait('document.body.textContent.includes("개인화 승인 작업")','Calendar/Today updated');

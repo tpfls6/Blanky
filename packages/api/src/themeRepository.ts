@@ -5,19 +5,33 @@ import type { Database, ThemeRow } from './database.generated.ts';
 import { asJson } from './json.ts';
 import { mapDbError } from './errors.ts';
 function map(r: ThemeRow): BlankyTheme { return { id: r.id, creatorId: r.creator_id, creatorName: r.creator_name, name: r.name, description: r.description, thumbnailUrl: r.thumbnail_url, category: r.category, tags: r.tags, visibility: r.visibility === 'public' ? 'public' : 'private', pricingType: r.pricing_type === 'paid' ? 'paid' : 'free', price: r.price, config: normalizeThemeConfig(r.theme_config), themeType: r.theme_type === 'package' ? 'package' : 'basic', ...(r.theme_package ? { package: r.theme_package as unknown as ThemePackage } : {}), packageUrl: r.package_url, downloadCount: r.download_count, ratingAverage: Number(r.rating_average), ratingCount: r.rating_count, createdAt: r.created_at, updatedAt: r.updated_at }; }
+// Paid public themes are not readable row by row (their package is for entitled users only); the store
+// lists them through store_paid_themes(), which returns listing fields without package, CSS or files.
+type PaidListingRow = Omit<ThemeRow, 'manifest' | 'custom_css' | 'theme_package' | 'package_url'>;
+async function paidListings(client: SupabaseClient<Database>): Promise<BlankyTheme[]> {
+    const { data, error } = await (client.rpc as unknown as (name: string) => Promise<{ data: PaidListingRow[] | null; error: unknown }>)('store_paid_themes');
+    // An older database without the function simply has no separate paid listing.
+    if (error || !data)
+        return [];
+    return data.map(row => map({ ...row, manifest: null, custom_css: '', theme_package: null, package_url: '' } as ThemeRow));
+}
 export function createThemeRepository(client: SupabaseClient<Database>) {
     return {
         async getThemes() {
             const { data, error } = await client.from('themes').select('*').order('created_at', { ascending: false });
             if (error)
                 throw mapDbError(error);
-            return data.map(map);
+            const readable = data.map(map);
+            const paid = (await paidListings(client)).filter(item => !readable.some(row => row.id === item.id));
+            return [...readable, ...paid].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         },
         async getThemeById(id: string) {
             const { data, error } = await client.from('themes').select('*').eq('id', id).maybeSingle();
             if (error)
                 throw mapDbError(error);
-            return data ? map(data) : null;
+            if (data)
+                return map(data);
+            return (await paidListings(client)).find(item => item.id === id) ?? null;
         },
         async getMyThemes(userId: string) {
             const { data, error } = await client.from('user_themes').select('theme_id').eq('user_id', userId);

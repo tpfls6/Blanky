@@ -109,6 +109,16 @@ export function QuickAdd({ layout = 'page', active = true, seed, onReveal }: {
     const text=t('home.savedAs', { type: t(`type.${recordType}`) })
     append({role:'assistant',text,records:result.saved?[result.saved]:undefined});notify(text,'saved')
   }
+  /** 메모로 저장 on a failed analysis: the user chose to keep the words as a memo. Clears the box only if it still holds them. */
+  const saveFallbackMemo = (message:Message) => {
+    const words=message.memoFallback
+    if(!words)return
+    const result=library.saveCapture(words,'memo')
+    if(result.error){patch(message.id,{text:message.text+'\n'+result.error});return}
+    const text=t('home.savedAs', { type: t('type.memo') })
+    patch(message.id,{memoFallback:undefined,status:'saved',text,records:result.saved?[result.saved]:undefined})
+    setText(current=>current.trim()===words.trim()?'':current);notify(text,'saved')
+  }
   const {conflicts,setConflicts,error:conflictError,setError:setConflictError}=usePlannerConflicts(library.items)
   const locked=useRef(false),lastId=useRef<string|null>(null),batchKeys=useRef(new Map<string,string>()),pending=useRef<ConversationPending>(null)
   const [planner,setPlanner]=useState<{input:string;plan:PlanningRecommendation;existing:BusySchedule[];initialDraft?:Pick<PlannerDraft,'edits'|'saved'>;resumeId?:string}|null>(()=>{
@@ -221,7 +231,6 @@ export function QuickAdd({ layout = 'page', active = true, seed, onReveal }: {
     if(!phone){setPanel(current=>current.open?current:{open:true,focus:false});panelOpen.current=true}
     notified.current=false;lastReply.current=null
     append({role:'user',text:input})
-    let fallbackToMemo=type==='auto'
     // Toasts tell a failed save apart from input that could not be analyzed (AI off, nothing found).
     let stage:'analyze'|'save'='analyze'
     // Set when intent analysis already spent this message's AI call; schedule analysis then asks for rules only.
@@ -232,7 +241,7 @@ export function QuickAdd({ layout = 'page', active = true, seed, onReveal }: {
       // One routing decision (records, mixed records + schedule, planner, schedule); later steps read its normalized text.
       const route=routeUtterance(input,{type,pending:Boolean(pending.current)})
       if(route.kind==='record') {
-        fallbackToMemo=false;stage='save'
+        stage='save'
         saveRecord(input,route.type)
         return
       }
@@ -242,7 +251,7 @@ export function QuickAdd({ layout = 'page', active = true, seed, onReveal }: {
       if(route.kind==='mixed') {
         stage='save'
         for(const part of route.records)saveRecord(part.text,part.type)
-        stage='analyze';fallbackToMemo=false;retryText=route.rest
+        stage='analyze';retryText=route.rest
       }
       const body=route.text
       const intent=conversationIntent(body,library.items,lastId.current,new Date(),library.categories,pending.current)
@@ -253,8 +262,7 @@ export function QuickAdd({ layout = 'page', active = true, seed, onReveal }: {
         // A single, non-recurring update or delete the old flow already understood keeps its own confirm UI.
         const simple=extraction.intents.length===1&&(intent.type==='update'||intent.type==='delete')&&!isRecurring(intent.item)
         if(needsIntentPlan(extraction)&&!simple) {
-          fallbackToMemo=false
-          const plan=planIntents(extraction,library.items,{today:todayISO(),lastId:lastId.current})
+                    const plan=planIntents(extraction,library.items,{today:todayISO(),lastId:lastId.current})
           const targets=plan.actions.flatMap(action=>action.op==='change'?[action.target]:[])
           if(plan.mode==='auto') {const id=append({role:'assistant',text:describeIntentPlan(plan),status:'working'});await runPlan(id,plan)}
           else append({role:'assistant',text:describeIntentPlan(plan),items:targets,status:plan.actions.length?'confirm':'review',intentPlan:plan.actions.length?plan:undefined})
@@ -263,8 +271,8 @@ export function QuickAdd({ layout = 'page', active = true, seed, onReveal }: {
       }
       if(intent.type==='reply') {
         if(/지울지/.test(intent.text)) pending.current={kind:'clarify'}
-        if(type==='auto' && !/(삭제|중복|겹치|지워|빼줘|남겨|남기|옮겨|delete|duplicate|overlap|remove)/i.test(body) && !pending.current && !hasScheduleSignal(body)) {fallbackToMemo=false;stage='save';saveRecord(retryText,'memo')}
-        else {fallbackToMemo=false;append({role:'assistant',text:intent.text})}
+        if(type==='auto' && !/(삭제|중복|겹치|지워|빼줘|남겨|남기|옮겨|delete|duplicate|overlap|remove)/i.test(body) && !pending.current && !hasScheduleSignal(body)) {stage='save';saveRecord(retryText,'memo')}
+        else {append({role:'assistant',text:intent.text})}
       }
       else if(intent.type==='list') {
         const date=intent.date || todayISO()
@@ -276,31 +284,27 @@ export function QuickAdd({ layout = 'page', active = true, seed, onReveal }: {
         pending.current=null
         const once=await analyzeOnce({intentAI,analyze:options=>analyzeSchedules(intent.text, library.categories, new Date(), options),planFromIntents:extraction=>planIntents(extraction,library.items,{today:todayISO(),lastId:lastId.current})})
         if('plan' in once) {
-          fallbackToMemo=false
-          const targets=once.plan.actions.flatMap(action=>action.op==='change'?[action.target]:[])
+                    const targets=once.plan.actions.flatMap(action=>action.op==='change'?[action.target]:[])
           append({role:'assistant',text:describeIntentPlan(once.plan),items:targets,status:'confirm',intentPlan:once.plan})
           return
         }
         const result=once.analysis
         if(type==='auto' && shouldSaveAnalysisAsMemo(result.items,body)) {
-          fallbackToMemo=false;stage='save';saveRecord(retryText,'memo');return
+          stage='save';saveRecord(retryText,'memo');return
         }
         if(!result.items.length) {
           throw new Error(t('home.noScheduleFound'))
         }
-        fallbackToMemo=false
-        const plan=planAutoSave(result,body,library.items,library.categories.map(category=>category.id),type==='task'?'task':type==='schedule'?'event':undefined)
+                const plan=planAutoSave(result,body,library.items,library.categories.map(category=>category.id),type==='task'?'task':type==='schedule'?'event':undefined)
         const review=plan.review.length?{analysis:result,input:body,rows:plan.review}:undefined
         const id=append({role:'assistant',text:plan.ready.length?t('home.saving'):savedText(t,0,plan.review.length),status:plan.ready.length?'working':'review',review,retry:plan.ready.length?plan.ready:undefined})
         if(plan.ready.length)await autoSave(id,plan.ready,plan.review.length)
       }
       else if(intent.type==='delete') {
-        fallbackToMemo=false
-        append({role:'assistant',text:t('home.confirmDelete',{title:intent.item.title}),status:'confirm',items:[intent.item],remove:intent.item})
+                append({role:'assistant',text:t('home.confirmDelete',{title:intent.item.title}),status:'confirm',items:[intent.item],remove:intent.item})
       }
       else if(intent.type==='dedupe'||intent.type==='conflicts'||intent.type==='summarize'||intent.type==='move_incomplete') {
-        fallbackToMemo=false
-        const horizon=shiftISO(todayISO(),56)
+                const horizon=shiftISO(todayISO(),56)
         let plan=intent.type==='dedupe'?planDedupe(library.items,{start:intent.start,end:intent.end,titles:intent.titles,openEnd:intent.openEnd}):intent.type==='conflicts'?planConflicts(library.items,intent.start,intent.end,{keepTitles:intent.keepTitles,dropTitles:intent.dropTitles}):intent.type==='summarize'?planSummarize(library.items,intent.start,intent.end):planMoveIncomplete(library.items,intent.from,intent.to)
         if(intent.type==='dedupe'){
           pending.current={kind:'dedupe',start:intent.start,end:intent.end,titles:intent.titles,openEnd:intent.openEnd}
@@ -326,19 +330,17 @@ export function QuickAdd({ layout = 'page', active = true, seed, onReveal }: {
       }
       else {
         const before=intent.item,item={...before,...intent.patch}
-        fallbackToMemo=false;stage='save'
+        stage='save'
         const saved=await library.commitWork(before,item,'ai_chat');if(!saved) throw new Error(t('home.saveFailedShort'))
         lastId.current=saved.id;append({role:'assistant',text:t(`home.${before?'changed':'added'}${saved.kind==='task'?'Task':'Event'}`,{title:saved.title}),items:[saved],saved:true,before:before ?? undefined,changed:before?[saved.id]:undefined,status:'saved'})
         notify(t('home.savedTitle',{title:saved.title}),'saved')
       }
     } catch(error) {
-      let failure=error
-      // A sentence about a schedule is never filed as a memo just because analysis failed.
-      if(fallbackToMemo && !hasScheduleSignal(input)) {
-        try {saveRecord(input,'memo');return} catch(saveError) {failure=saveError;stage='save'}
-      }
-      // After a mixed message the records are already saved; only the schedule part goes back to the box.
-      setText(current=>current||retryText);append({role:'assistant',text:aiErrorText(t,failure,t('home.saveFailed')),status:'failed'});notify(t(stage==='save'?'home.toastFailed':'home.toastAnalyzeFailed'),'failed')
+      // Analysis failed or AI is unavailable: nothing is filed on a guess (a schedule sentence must never turn into a
+      // memo by itself). The words go back to the box, and 메모로 저장 keeps them as a memo when the user chooses to.
+      // After a mixed message the records are already saved; only the schedule part goes back and can become a memo.
+      const memo=stage==='analyze'&&retryText.trim()?retryText:undefined
+      setText(current=>current||retryText);append({role:'assistant',text:aiErrorText(t,error,t('home.saveFailed'))+(memo?'\n'+t('home.memoFallbackHint'):''),status:'failed',memoFallback:memo});notify(t(stage==='save'?'home.toastFailed':'home.toastAnalyzeFailed'),'failed')
     }
     finally {
       locked.current=false;setBusy(false)
@@ -442,6 +444,7 @@ export function QuickAdd({ layout = 'page', active = true, seed, onReveal }: {
     {message.choices?.length?<div className="mt-2 flex flex-wrap gap-2">{message.choices.map(title=><button type="button" key={title} className="btn btn-ghost text-blue-600" disabled={busy} onClick={()=>{const scope=pending.current&&pending.current.kind==='conflicts'?pending.current:{start:todayISO(),end:shiftISO(todayISO(),56)};const plan=planConflicts(library.items,scope.start,scope.end,{keepTitles:[title]});pending.current={kind:'conflicts',start:scope.start,end:scope.end,keepTitles:[title]};setMessages(current=>current.map(row=>row.id===message.id?{...row,text:describePlan(plan),items:[...plan.kept,...plan.actions.map(action=>action.item)],preview:plan,choices:undefined}:row))}}>{t('home.keepTitle',{title})}</button>)}</div>:null}
     {message.intentPlan&&<div className="mt-2 flex gap-2"><button type="button" className="btn btn-ghost text-blue-600" disabled={busy} onClick={()=>void exclusive(()=>runPlan(message.id,message.intentPlan!))}>{t('home.run')}</button><button type="button" className="btn btn-ghost" disabled={busy} onClick={()=>patch(message.id,{intentPlan:undefined,status:'done',text:`${message.text}\n${t('home.notRun')}`})}>{t('home.cancel')}</button></div>}
     {message.preview&&<div className="mt-2 flex gap-2"><button type="button" className="btn btn-ghost text-blue-600" disabled={busy} onClick={()=>void exclusive(()=>applyAgentPlan(message.preview!).then(result=>patch(message.id,{text:result.text,items:result.items,undoIds:result.undoIds,preview:undefined,status:'done'})))}>{t('home.run')}</button><button type="button" className="btn btn-ghost" disabled={busy} onClick={()=>{pending.current=null;patch(message.id,{text:t('home.notRun'),preview:undefined,items:undefined,choices:undefined,status:'done'})}}>{t('home.cancel')}</button></div>}
+    {message.memoFallback?<button type="button" data-memo-fallback className="btn btn-ghost mt-2 text-blue-600" disabled={busy} onClick={()=>saveFallbackMemo(message)}>{t('home.saveAsMemo')}</button>:null}
     {message.undoIds?.length?<button type="button" className="btn btn-ghost mt-2 text-blue-600" disabled={busy} onClick={()=>void Promise.all(message.undoIds!.map(id=>library.restoreTrash(id))).then(()=>setMessages(current=>current.map(row=>row.id===message.id?{...row,text:row.text+'\n'+t('home.undone'),undoIds:undefined}:row)))}>{t('home.undo')}</button>:null}
   </div>
   return <div className="home-page flex min-h-0 flex-1">

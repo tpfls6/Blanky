@@ -92,7 +92,13 @@ try {
   await wait('JSON.parse(localStorage.getItem('+q(library)+')).items.find(i=>i.id==="deadline").dueDate===null','deadline removed');
   const row=await evaluate('JSON.parse(localStorage.getItem('+q(library)+')).items.find(i=>i.id==="deadline")');assert.equal(row.dueTime,null);
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
-  await open();assert.equal(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),true);
+  // Phones: month home → day sheet → full-screen editor (MobileDraftPage), whose deadline row is 마감.
+  await navigate(base+'/schedule');
+  if (row.date) { await wait('!!document.querySelector('+q('[data-calendar-cell="'+row.date+'"]')+')','phone month grid'); await evaluate('document.querySelector('+q('[data-calendar-cell="'+row.date+'"]')+').click()'); }
+  await wait('[...document.querySelectorAll("button")].some(b=>b.textContent.includes("Deadline test"))','phone task row');
+  await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Deadline test")).click()');
+  await wait('[...document.querySelectorAll(".mdraft-lbl")].some(l=>l.textContent.trim()==="마감")','phone deadline editor');
+  assert.equal(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),true);
   assert.equal(errors.length,0,errors.join('\n'));
   console.log('PASS: overdue label, edit date/time, reload persistence, removal, mobile editor without overflow.');
 } catch (error) { console.error(errors); console.error(await evaluate("document.body?.innerText")); throw error; } finally {

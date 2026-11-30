@@ -21,6 +21,7 @@ import { ThemeExportButton } from './PackageControls.tsx';
 import { useSession } from '../../state/useSession.ts';
 import { installTheme } from '../../services/themes/index.ts';
 import { ThemePreview } from './ThemePreview.tsx';
+import { publicUrl } from '../../platform/index.ts'
 const price = (t: BlankyTheme) => t.pricingType === 'free' ? '무료' : '₩' + t.price.toLocaleString();
 /** Theme thumbnail drawn from the theme's own colors (or its uploaded image). */
 function ThemeArt({ theme, small }: { theme: BlankyTheme; small?: boolean }) {
@@ -149,7 +150,7 @@ export function ThemeDetailPage() {
     const owned = !t.creatorId || t.creatorId === user?.id || ctx.installed.includes(t.id);
     const compact = (value: number) => new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
     const byCreator = ctx.themes.filter(v => v.visibility === 'public' && v.creatorId === t.creatorId).length;
-    const copyLink = () => void navigator.clipboard.writeText(window.location.origin + ROUTES.themeDetail(t.id)).then(() => setCopies(n => n + 1));
+    const copyLink = () => void navigator.clipboard.writeText(publicUrl(ROUTES.themeDetail(t.id))).then(() => setCopies(n => n + 1));
     const primaryLabel = owned ? tr('themes.applyNow') : t.pricingType === 'paid' ? tr('store.buy') : tr('store.installFree');
     const primary = <button type="button" disabled={action.busy} className="btn btn-primary" onClick={() => void action.run(async () => {
         if (owned)

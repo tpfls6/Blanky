@@ -4,11 +4,18 @@ import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
+// Playwright is not a project dependency: install it next to the test with
+//   npm install --prefix .tmp/pw playwright@1.63.0   (1.63 drives the cached chromium-1243)
 const require = createRequire(resolve('.tmp/pw/package.json'))
 const { chromium } = require('playwright')
+// The custom hub no longer lists starter templates; the kanban page is seeded from the same built-in definition.
+const { builtinTemplates } = await import('../src/features/workspace/templates.ts')
+const project = builtinTemplates().find((template) => template.id === 'tpl-project')
+const stamp = new Date().toISOString()
+const seedPage = { id: crypto.randomUUID(), name: project.name, icon: project.icon, description: project.description, sort: 0, schemaVersion: 1, blocks: project.blocks, collections: project.collections, template: null, fieldLabels: {}, createdAt: stamp, updatedAt: stamp }
 
 const started = new Date().toISOString()
-const evidenceDir = resolve(process.env.BLANKY_AUDIT_DIR ?? 'c:/Users/serin/Github/Blanky/.audit/runs', 'workspace-builder-pointer')
+const evidenceDir = resolve(process.env.BLANKY_AUDIT_DIR ?? '.tmp/test-evidence', 'workspace-builder-pointer')
 await mkdir(evidenceDir, { recursive: true })
 const logLines = [`started ${started}`]
 function log(line) {
@@ -31,7 +38,7 @@ log('vite ' + base)
 
 const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] })
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
-await context.addInitScript(() => {
+await context.addInitScript(([seedPage]) => {
   if (localStorage.getItem('workspace-test-seeded')) return
   const owner = '11111111-1111-4111-8111-111111111111'
   localStorage.setItem('blanky.accounts.v1', JSON.stringify([{ id: owner, name: 'Test', nickname: 'Test', email: 'test@example.test', password: 'test-only', avatar: null }]))
@@ -40,13 +47,13 @@ await context.addInitScript(() => {
     categories: [],
     items: [],
     settings: { locale: 'ko', customTemplatesGuideSeen: true },
-    customPages: [],
+    customPages: [seedPage],
     pageTemplates: [],
-    recordTypes: [],
+    recordTypes: seedPage.collections,
     records: [],
   }))
   localStorage.setItem('workspace-test-seeded', '1')
-})
+}, [seedPage])
 const page = await context.newPage()
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
@@ -110,9 +117,7 @@ try {
     await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 15000 })
     await page.goto(base + '/custom', { waitUntil: 'domcontentloaded' })
   }
-  await page.waitForSelector('[data-tour=starters]', { timeout: 30000 })
-  await page.locator('[data-tour=starters] button').filter({ hasText: '프로젝트 관리' }).click()
-  await page.waitForURL(/\/pages\//)
+  await page.goto(base + '/pages/' + seedPage.id, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('[data-kanban-col]')
   await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '추가')?.click())
   await page.waitForSelector('input.text-2xl')

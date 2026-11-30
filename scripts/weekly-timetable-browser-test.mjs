@@ -65,6 +65,8 @@ const input = '화요일 오전 9~13시, 목/금 9to6 근로'
 // Analysis previews are checked on the schedule page quick input, which still reviews before saving;
 // Home saves clear items on its own and is covered at the end.
 let surface = '/schedule'
+// The home input now lives in the quick-add sheet on /schedule (/ redirects there).
+const HOME = '/schedule?add=quick'
 async function reset(now, path = '/schedule') {
   surface = path
   await evaluate(`(()=>{localStorage.clear();localStorage.setItem('test-now',${q(now)});
@@ -72,10 +74,10 @@ async function reset(now, path = '/schedule') {
     localStorage.setItem('blanky.session.v1', ${q(owner)});
     localStorage.setItem(${q(library)}, JSON.stringify({categories:[],items:[],settings:{}}));})()`)
   await navigate(base + path)
-  await wait(path === '/' ? 'document.querySelector("#home-entry")' : 'document.querySelector("form.composer-line input")', 'page loaded')
+  await wait(path === HOME ? 'document.querySelector(".quick-add-sheet #home-entry")' : 'document.querySelector("form.composer-line input")', 'page loaded')
 }
 async function submit(text) {
-  if (surface === '/') {
+  if (surface === HOME) {
     await setValue('#home-entry', text)
     await click('button[aria-label="보내기"]')
     return
@@ -135,7 +137,8 @@ try {
   await confirmTime('weekly-2')
   await button('다음')
   await button('전체 저장')
-  await wait('document.body.textContent.includes("전체 저장 완료")', 'batch saved')
+  // A successful save closes the review (there is no separate 전체 저장 완료 message any more).
+  await wait('!document.querySelector(".analysis-review-dialog") && ' + items + '.length > 0', 'batch saved')
   const saved = await evaluate(items)
   assert.deepEqual(saved.map(row => [row.title, row.date, row.startTime, row.endTime, row.repeat]).sort((a, b) => a[1].localeCompare(b[1])), [['근로', '2026-10-15', '09:00', '18:00', 'weekly'], ['근로(오전)', '2026-10-20', '09:00', '12:00', 'weekly']])
   await navigate(base + '/schedule')
@@ -181,16 +184,27 @@ try {
   await wait('document.querySelector("[data-analysis-item]")', 'deadline task review')
   assert.equal(await evaluate('document.querySelectorAll("[data-analysis-item]").length'), 1)
   assert.equal(await evaluate('document.querySelector("[data-analysis-item] select").value'), 'task')
-  await reset('2026-10-15T10:00:00+09:00', '/')
+  await reset('2026-10-15T10:00:00+09:00', HOME)
   await submit('내일 오후 3시 회의하고 5시 운동')
-  await wait('JSON.parse(localStorage.getItem(' + q(library) + ')).memos?.some(row=>row.body==="내일 오후 3시 회의하고 5시 운동")', 'compound sentence keeps offline memo fallback')
+  // Offline the compound sentence is not filed on a guess: the words stay and 메모로 저장 is offered.
+  await wait('!!document.querySelector("[data-memo-fallback]")', 'compound sentence offers memo fallback')
+  assert.equal(await evaluate('document.querySelector("#home-entry").value'), '내일 오후 3시 회의하고 5시 운동')
+  assert.equal(await evaluate('(JSON.parse(localStorage.getItem(' + q(library) + ')).memos ?? []).length'), 0)
+  await click('[data-memo-fallback]')
+  await wait('JSON.parse(localStorage.getItem(' + q(library) + ')).memos?.some(row=>row.body==="내일 오후 3시 회의하고 5시 운동")', 'compound sentence kept as memo after confirmation')
   assert.equal(await evaluate(items + '.length'), 0)
   console.log('PASS 6: single event, range, mixed dated clauses, deadline task, compound sentence fallback')
 
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
-  await reset('2026-10-15T10:00:00+09:00')
+  // Phones type in the quick-add sheet (no desktop composer below 1024px): the estimates open from the chat review.
+  await reset('2026-10-15T10:00:00+09:00', HOME)
   await submit(input)
-  await wait('document.querySelectorAll("[data-analysis-item]").length===3', 'mobile previews')
+  await wait('[...document.querySelectorAll("#home-chat-panel [data-chat-message]")].at(-1)?.dataset.chatStatus==="review"', 'mobile partial save')
+  // On phones the chat history is its own sheet: open it to reach 확인 후 저장.
+  if (!(await evaluate('document.querySelector("#home-chat-panel")?.dataset.state === "open"'))) await click('.home-history')
+  await wait('[...document.querySelectorAll("button")].some(b => b.textContent.trim() === "확인 후 저장" && b.getClientRects().length)', 'mobile review button')
+  await button('확인 후 저장')
+  await wait('document.querySelectorAll("[data-analysis-item]").length===2', 'mobile previews')
   assert.ok(await evaluate('document.querySelector("[role=dialog]").getBoundingClientRect().width<=390'))
   await mkdir(resolve('.tmp/ai-tests'), { recursive: true })
   await writeFile(resolve('.tmp/ai-tests/weekly-timetable.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
@@ -198,7 +212,7 @@ try {
 
   // 7. Home: the estimate-free Tuesday saves as a weekly series on its own; the two 9to6 estimates wait in the chat panel.
   await send('Emulation.clearDeviceMetricsOverride')
-  await reset('2026-10-15T10:00:00+09:00', '/')
+  await reset('2026-10-15T10:00:00+09:00', HOME)
   await submit(input)
   await wait('[...document.querySelectorAll("#home-chat-panel [data-chat-message]")].at(-1)?.dataset.chatStatus==="review"', 'home partial save')
   assert.deepEqual(await evaluate(items + '.map(row=>[row.title,row.date,row.startTime,row.endTime,row.repeat])'), [['근로', '2026-10-20', '09:00', '13:00', 'weekly']])

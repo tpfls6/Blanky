@@ -58,6 +58,8 @@ async function wait(expression, label) { for (let i = 0; i < 80; i++) { if (awai
 const q = value => JSON.stringify(value)
 async function click(selector) { await evaluate('document.querySelector(' + q(selector) + ').click()') }
 async function button(text) { await evaluate('[...document.querySelectorAll("button")].find(b => b.textContent.trim() === ' + q(text) + ').click()') }
+// The app behind the harness can show its own 다음 (onboarding tour); pager buttons are scoped to the harness.
+async function harnessButton(text) { await evaluate('[...document.querySelectorAll("#planner-harness button")].find(b => b.textContent.trim() === ' + q(text) + ').click()') }
 async function fill(selector, value) {
   await evaluate('(()=>{const el=document.querySelector(' + q(selector) + '); const proto=el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto,"value").set.call(el,' + q(value) + '); el.dispatchEvent(new Event("input",{bubbles:true}));})()')
 }
@@ -103,9 +105,9 @@ try {
   await wait('document.querySelectorAll("#planner-harness [data-planner-block]").length===20','first page of 200 blocks');
   await fill('#planner-harness [data-planner-block] input:not([type])','첫 페이지 수정');
   await evaluate('document.querySelectorAll("#planner-harness [data-planner-block]")[19].querySelector("input[type=checkbox]").click()');
-  await button('다음');await wait('document.querySelector("#planner-harness nav[aria-label]")?.textContent.includes("2 / 10")','second page');
+  await harnessButton('다음');await wait('document.querySelector("#planner-harness nav[aria-label]")?.textContent.includes("2 / 10")','second page');
   await fill('#planner-harness [data-planner-block] input:not([type])','두 번째 페이지 수정');
-  await button('이전');await wait('document.querySelector("#planner-harness [data-planner-block] input:not([type])")?.value==="첫 페이지 수정"','edits preserved across pages');
+  await harnessButton('이전');await wait('document.querySelector("#planner-harness [data-planner-block] input:not([type])")?.value==="첫 페이지 수정"','edits preserved across pages');
   assert.equal(await evaluate('window.plannerWrites.length'),0);
   await evaluate('[...document.querySelectorAll("#planner-harness button")].find(button=>button.textContent.includes("전체 적용")).click()');
   await wait('window.plannerWrites.length===1','one atomic approval across pages');
