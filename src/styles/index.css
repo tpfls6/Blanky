@@ -63,6 +63,8 @@
   --press: color-mix(in srgb, var(--fg) 7%, transparent);
   /* Floating action button glow in the scope's accent. */
   --shadow-fab: 0 6px 18px color-mix(in srgb, var(--accent-color) 45%, transparent);
+  /* Fainter hairline between the rows of the flat mobile lists. */
+  --line-soft: color-mix(in srgb, var(--line) 60%, transparent);
   accent-color: var(--accent-color);
 }
 

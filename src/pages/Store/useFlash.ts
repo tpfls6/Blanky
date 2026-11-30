@@ -1,0 +1,13 @@
+import { useEffect, useState } from 'react'
+
+/** Shows a status message for a few seconds; a new message (or a new `nonce` for the same text) restarts it. */
+export function useFlash(message: string, nonce = 0, ms = 3500) {
+  const key = message + '\u0000' + nonce
+  const [expired, setExpired] = useState('')
+  useEffect(() => {
+    if (!message) return
+    const timer = window.setTimeout(() => setExpired(key), ms)
+    return () => window.clearTimeout(timer)
+  }, [message, key, ms])
+  return message && expired !== key ? message : ''
+}
