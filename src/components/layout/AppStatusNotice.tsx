@@ -2,6 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { X } from 'lucide-react'
 import { applyUpdate, hasUpdate, subscribeUpdate } from '../../pwa/register.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { outbox } from '../../services/mirror.ts'
 import { dismissStatusToast, getStatusToast, holdStatusToast, subscribeStatusToast } from './statusToast.ts'
 
 function subscribeOnline(listener: () => void) {
@@ -20,6 +21,7 @@ export function AppStatusNotice() {
   const update = useSyncExternalStore(subscribeUpdate, hasUpdate, () => false)
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true)
   const toast = useSyncExternalStore(subscribeStatusToast, getStatusToast, () => null)
+  const sync = useSyncExternalStore(outbox.subscribe, outbox.status, () => null)
   const action = toast?.action
   // ESC dismisses the toast when focus is on it, or from anywhere while no dialog, sheet or panel owns ESC.
   const shown = Boolean(toast)
@@ -49,6 +51,7 @@ export function AppStatusNotice() {
   return (
     <div className="app-status-notice" role="status" aria-live="polite">
       {!online && <p>{t('pwa.offline')}</p>}
+      {online && sync && sync.stalled > 0 && <p data-sync-pending>{t('pwa.syncPending', { count: sync.pending })}</p>}
       {update && <p>{t('pwa.updateReady')} <button type="button" className="btn btn-primary" onClick={applyUpdate}>{t('pwa.reload')}</button></p>}
       {toast && <p key={toast.id} data-status-toast={toast.tone}
         onPointerEnter={() => holdStatusToast(true)} onPointerLeave={() => holdStatusToast(false)}

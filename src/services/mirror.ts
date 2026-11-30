@@ -1,164 +1,224 @@
 import { createCategoryRepository, createRecordRepository } from '@blanky/api'
-import type { UserPage } from '../features/builder/schema.ts'
+import { isPageLocked, type UserPage } from '../features/builder/schema.ts'
 import type { CustomRecordType } from '../features/records/schema.ts'
 import { deleteUserPage, upsertUserPage } from './pages/index.ts'
 import type { FieldValue } from '../types/records.ts'
 import type { WorkspaceCategory } from '../types/work.ts'
 import { getCurrentUserId } from './auth/index.ts'
 import { getSupabaseClient, isSupabaseConfigured } from './supabase/client.ts'
+import { createOutbox, type OutboxCoalesce, type OutboxHandlers, type OutboxStorage } from './outbox.ts'
+
+// Local-first writes for categories, record types, records and pages. Each change is queued in a
+// persistent outbox (see outbox.ts) and retried until Supabase accepts it.
+
+type RecordPayload = { id: string; typeId: string; title: string; values: Record<string, FieldValue>; templateVersion: number }
+type CategoryPatch = Partial<Pick<WorkspaceCategory, 'name' | 'color' | 'icon'>>
 
 async function session() {
-  if (!isSupabaseConfigured) return null
+  const userId = await getCurrentUserId()
+  // A queued write belongs to the user who made it; never send it under another account.
+  if (!userId || userId !== outbox.userId) throw new Error('No matching session')
+  return { userId, client: getSupabaseClient() }
+}
+
+function notFound(error: unknown) {
+  return typeof (error as { code?: unknown })?.code === 'string' && (error as { code: string }).code.endsWith('NOT_FOUND')
+}
+
+async function ignoreMissing(work: Promise<unknown>) {
   try {
-    const userId = await getCurrentUserId()
-    if (!userId) return null
-    return { userId, client: getSupabaseClient() }
-  } catch {
-    return null
+    await work
+  } catch (error) {
+    if (!notFound(error)) throw error
   }
 }
 
-function run(work: () => Promise<void>) {
-  void work().catch(() => undefined)
-}
-
-export function mirrorCategoryCreate(category: WorkspaceCategory, sortOrder: number): void {
-  run(async () => {
+const handlers: OutboxHandlers = {
+  async 'category.create'(payload) {
+    const { category, sortOrder } = payload as { category: WorkspaceCategory; sortOrder: number }
     const current = await session()
-    if (!current) return
-    await createCategoryRepository(current.client).createCategory(current.userId, {
-      id: category.id,
-      name: category.name,
-      parentId: category.parentId,
-      icon: category.icon ?? null,
-      color: category.color ?? null,
-      sortOrder,
-    })
-  })
-}
-
-export function mirrorCategoryUpdate(id: string, patch: Partial<Pick<WorkspaceCategory, 'name' | 'color' | 'icon'>>): void {
-  run(async () => {
+    const repo = createCategoryRepository(current.client)
+    try {
+      await repo.createCategory(current.userId, {
+        id: category.id,
+        name: category.name,
+        parentId: category.parentId,
+        icon: category.icon ?? null,
+        color: category.color ?? null,
+        sortOrder,
+      })
+    } catch (error) {
+      // A retry after a lost response finds the row already there.
+      try {
+        await repo.updateCategory(category.id, { name: category.name, icon: category.icon ?? null, color: category.color ?? null })
+      } catch {
+        throw error
+      }
+    }
+  },
+  async 'category.update'(payload) {
+    const { id, patch } = payload as { id: string; patch: CategoryPatch }
     const current = await session()
-    if (!current) return
     await createCategoryRepository(current.client).updateCategory(id, {
       ...(patch.name !== undefined ? { name: patch.name } : {}),
       ...(patch.icon !== undefined ? { icon: patch.icon } : {}),
       ...(patch.color !== undefined ? { color: patch.color } : {}),
     })
+  },
+  async 'category.delete'(payload) {
+    const current = await session()
+    await ignoreMissing(createCategoryRepository(current.client).deleteCategory((payload as { id: string }).id))
+  },
+  async 'category.reorder'(payload) {
+    const current = await session()
+    await createCategoryRepository(current.client).reorderCategories((payload as { orderedIds: string[] }).orderedIds)
+  },
+  async 'recordType.save'(payload) {
+    const recordType = (payload as { recordType: CustomRecordType }).recordType
+    const current = await session()
+    const records = createRecordRepository(current.client)
+    const fields = {
+      name: recordType.name,
+      description: recordType.description,
+      icon: recordType.icon,
+      color: recordType.color,
+      version: recordType.version,
+      blocks: recordType.blocks,
+    }
+    try {
+      await records.updateCustomRecordType(recordType.id, fields)
+    } catch {
+      await records.createCustomRecordType(current.userId, { id: recordType.id, ...fields })
+    }
+  },
+  async 'recordType.delete'(payload) {
+    const current = await session()
+    await ignoreMissing(createRecordRepository(current.client).deleteCustomRecordType((payload as { id: string }).id))
+  },
+  async 'record.save'(payload) {
+    const record = (payload as { record: RecordPayload }).record
+    const current = await session()
+    const records = createRecordRepository(current.client)
+    try {
+      await records.updateCustomRecord(record.id, { title: record.title, values: record.values, templateVersion: record.templateVersion })
+    } catch (error) {
+      if (!notFound(error)) throw error
+      await records.createCustomRecord(current.userId, {
+        id: record.id,
+        recordTypeId: record.typeId,
+        title: record.title,
+        values: record.values,
+        templateVersion: record.templateVersion,
+      })
+    }
+  },
+  async 'record.delete'(payload) {
+    const current = await session()
+    await ignoreMissing(createRecordRepository(current.client).deleteCustomRecord((payload as { id: string }).id))
+  },
+  async 'page.save'(payload) {
+    const { page, kind } = payload as { page: UserPage; kind: 'page' | 'template' }
+    await session()
+    await upsertUserPage(page, kind)
+  },
+  async 'page.delete'(payload) {
+    await session()
+    await deleteUserPage((payload as { id: string }).id)
+  },
+}
+
+export const coalesceMirror: OutboxCoalesce = (queued, next) => {
+  if (next.type.endsWith('.delete')) return next
+  if (queued.type === 'category.create' && next.type === 'category.update') {
+    const create = queued.payload as { category: WorkspaceCategory; sortOrder: number }
+    const update = next.payload as { patch: CategoryPatch }
+    return { type: queued.type, payload: { ...create, category: { ...create.category, ...update.patch } } }
+  }
+  if (queued.type === 'category.update' && next.type === 'category.update') {
+    const before = queued.payload as { id: string; patch: CategoryPatch }
+    const after = next.payload as { id: string; patch: CategoryPatch }
+    return { type: next.type, payload: { id: after.id, patch: { ...before.patch, ...after.patch } } }
+  }
+  return next
+}
+
+const browserStorage: OutboxStorage = {
+  read(key) {
+    try {
+      return window.localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  },
+  write(key, value) {
+    try {
+      window.localStorage.setItem(key, value)
+    } catch {
+      // Storage full or blocked: the queue still lives in memory for this session.
+    }
+  },
+}
+
+export const outbox = createOutbox({ storage: browserStorage, handlers, coalesce: coalesceMirror })
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => void outbox.retryNow())
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void outbox.flush()
   })
+}
+
+/** Called by the library when the signed-in user changes. */
+export function bindMirror(userId: string | null) {
+  outbox.bind(isSupabaseConfigured ? userId : null)
+  if (outbox.userId) void outbox.flush()
+}
+
+/** True while a local change to this row has not reached Supabase yet. */
+export function hasPendingWrite(kind: 'page' | 'record' | 'recordType' | 'category', id: string) {
+  return outbox.has(`${kind}:${id}`)
+}
+
+export function mirrorCategoryCreate(category: WorkspaceCategory, sortOrder: number): void {
+  outbox.enqueue(`category:${category.id}`, 'category.create', { category, sortOrder })
+}
+
+export function mirrorCategoryUpdate(id: string, patch: CategoryPatch): void {
+  outbox.enqueue(`category:${id}`, 'category.update', { id, patch })
 }
 
 export function mirrorCategoryDelete(id: string): void {
-  run(async () => {
-    const current = await session()
-    if (!current) return
-    await createCategoryRepository(current.client).deleteCategory(id)
-  })
+  outbox.enqueue(`category:${id}`, 'category.delete', { id })
 }
 
 export function mirrorCategoryReorder(orderedIds: string[]): void {
-  run(async () => {
-    const current = await session()
-    if (!current) return
-    await createCategoryRepository(current.client).reorderCategories(orderedIds)
-  })
+  outbox.enqueue('category:order', 'category.reorder', { orderedIds })
 }
 
 export function mirrorRecordTypeSave(recordType: CustomRecordType): void {
-  run(async () => {
-    const current = await session()
-    if (!current) return
-    const records = createRecordRepository(current.client)
-    try {
-      await records.updateCustomRecordType(recordType.id, {
-        name: recordType.name,
-        description: recordType.description,
-        icon: recordType.icon,
-        color: recordType.color,
-        version: recordType.version,
-        blocks: recordType.blocks,
-      })
-    } catch {
-      await records.createCustomRecordType(current.userId, {
-        id: recordType.id,
-        name: recordType.name,
-        description: recordType.description,
-        icon: recordType.icon,
-        color: recordType.color,
-        version: recordType.version,
-        blocks: recordType.blocks,
-      })
-    }
-  })
+  outbox.enqueue(`recordType:${recordType.id}`, 'recordType.save', { recordType })
 }
 
 export function mirrorRecordTypeDelete(id: string): void {
-  run(async () => {
-    const current = await session()
-    if (!current) return
-    await createRecordRepository(current.client).deleteCustomRecordType(id)
-  })
+  // The server removes the type's records with it; queued record writes would only fail.
+  outbox.discard((entry) => entry.type === 'record.save' && (entry.payload as { record: RecordPayload }).record.typeId === id)
+  outbox.enqueue(`recordType:${id}`, 'recordType.delete', { id })
 }
 
-export function mirrorRecordSave(record: {
-  id: string
-  typeId: string
-  title: string
-  values: Record<string, FieldValue>
-  templateVersion: number
-}, created: boolean): void {
-  run(async () => {
-    const current = await session()
-    if (!current) return
-    const records = createRecordRepository(current.client)
-    if (!created) {
-      await records.updateCustomRecord(record.id, { title: record.title, values: record.values, templateVersion: record.templateVersion })
-      return
-    }
-    await records.createCustomRecord(current.userId, {
-      id: record.id,
-      recordTypeId: record.typeId,
-      title: record.title,
-      values: record.values,
-      templateVersion: record.templateVersion,
-    })
-  })
+export function mirrorRecordSave(record: RecordPayload): void {
+  outbox.enqueue(`record:${record.id}`, 'record.save', { record })
 }
 
 export function mirrorRecordDelete(id: string): void {
-  run(async () => {
-    const current = await session()
-    if (!current) return
-    await createRecordRepository(current.client).deleteCustomRecord(id)
-  })
+  outbox.enqueue(`record:${id}`, 'record.delete', { id })
 }
 
-const pageTimers = new Map<string, ReturnType<typeof setTimeout>>()
-
 export function mirrorPageSave(page: UserPage, kind: 'page' | 'template' = 'page'): void {
-  const prev = pageTimers.get(page.id)
-  if (prev) clearTimeout(prev)
-  pageTimers.set(
-    page.id,
-    setTimeout(() => {
-      pageTimers.delete(page.id)
-      run(async () => {
-        const current = await session()
-        if (!current) return
-        await upsertUserPage(page, kind)
-      })
-    }, 600),
-  )
+  // Pages written by a newer app version are read-only here: saving would drop what this version can't read.
+  if (isPageLocked(page)) return
+  outbox.enqueue(`page:${page.id}`, 'page.save', { page, kind }, 600)
 }
 
 export function mirrorPageDelete(id: string): void {
-  const prev = pageTimers.get(id)
-  if (prev) clearTimeout(prev)
-  pageTimers.delete(id)
-  run(async () => {
-    const current = await session()
-    if (!current) return
-    await deleteUserPage(id)
-  })
+  outbox.enqueue(`page:${id}`, 'page.delete', { id })
 }

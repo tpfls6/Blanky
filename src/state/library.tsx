@@ -14,7 +14,7 @@ import { freshLibrary } from '../data/freshLibrary.ts'
 import { cloneBlock, coerceRecordType, selfCheckRecords, structureKey, type CustomRecordType } from '../features/records/schema.ts'
 import { forkCollections, snapshotCollections } from '../features/workspace/templates.ts'
 import { DEFAULT_SWATCH } from '../constants/swatches.ts'
-import { cloneBlocks, createPage, normalizePages, touchPage, type BuilderBlock, type UserPage } from '../features/builder/schema.ts'
+import { cloneBlocks, createPage, isPageLocked, normalizePages, touchPage, type BuilderBlock, type UserPage } from '../features/builder/schema.ts'
 import { pageTypeMarker, type PageTemplateKind } from '../features/pages/templates.ts'
 import { listUserPages, upsertUserPage } from '../services/pages/index.ts'
 import { getAllCustomRecords, getCustomRecordTypes } from '../services/records/index.ts'
@@ -49,6 +49,8 @@ import { flushSync } from 'react-dom'
 import { commitSeriesChange, firstOccurrence, isRecurring, planOccurrenceEdit, seriesKey } from '../features/schedule/seriesEdit.ts'
 import { repeatsOn } from '../../packages/types/src/recurrence.ts'
 import {
+  bindMirror,
+  hasPendingWrite,
   mirrorCategoryCreate,
   mirrorCategoryDelete,
   mirrorCategoryReorder,
@@ -213,6 +215,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setLoadedFor(userId)
     setData(userId ? loadLibrary(userId) : freshLibrary())
   }
+
+  // Layout effect so the queue belongs to this user before any other effect can write.
+  useLayoutEffect(() => {
+    bindMirror(userId)
+  }, [userId])
 
   useLayoutEffect(() => {
     if (!userId) {
@@ -841,7 +848,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       }
     })
     mirrorCategoryDelete(id)
-    for (const record of affectedRecords) mirrorRecordSave({ ...record, values: { ...record.values, categoryId: '' } }, false)
+    for (const record of affectedRecords) mirrorRecordSave({ ...record, values: { ...record.values, categoryId: '' } })
   }, [data.categories, data.records])
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
@@ -1091,7 +1098,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         ],
       }
     })
-    if (stored) mirrorRecordSave({ id, typeId, title, values: input.values, templateVersion }, true)
+    if (stored) mirrorRecordSave({ id, typeId, title, values: input.values, templateVersion })
     return id
   }, [data.recordTypes])
 
@@ -1109,7 +1116,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         return { ...item, title, values: patch.values, updatedAt: new Date().toISOString() }
       }),
     }))
-    if (found) mirrorRecordSave({ id, typeId: saved.typeId, title, values: patch.values, templateVersion: saved.templateVersion }, false)
+    if (found) mirrorRecordSave({ id, typeId: saved.typeId, title, values: patch.values, templateVersion: saved.templateVersion })
   }, [])
 
   const removeRecord = useCallback((id: string) => {
@@ -1195,7 +1202,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       if (row.kind === 'record') {
         const record = asCustomRecord(row.payload)
         if (!record || current.records.some((item) => item.id === record.id)) return { ...current, trash: next }
-        mirrorRecordSave({ id: record.id, typeId: record.typeId, title: record.title, values: record.values, templateVersion: record.templateVersion }, true)
+        mirrorRecordSave({ id: record.id, typeId: record.typeId, title: record.title, values: record.values, templateVersion: record.templateVersion })
         return { ...current, trash: next, records: [record, ...current.records] }
       }
       return { ...current, trash: next }
@@ -1238,7 +1245,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           const map = new Map(local.map((item) => [item.id, item]))
           for (const row of remote) {
             const existing = map.get(row.id)
-            if (!existing || row.updatedAt >= existing.updatedAt) map.set(row.id, row)
+            // A local change still queued for the server (including a delete) wins over the older server copy.
+            if (hasPendingWrite('page', row.id)) continue
+            // A copy from a newer app version replaces an older local one, which this app must not save over it.
+            if (!existing || row.updatedAt >= existing.updatedAt || row.schemaVersion > existing.schemaVersion) map.set(row.id, row)
           }
           return [...map.values()].sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt))
         }
@@ -1260,6 +1270,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           }
         }
         for (const item of types) {
+          if (hasPendingWrite('recordType', item.id)) continue
           const next = coerceRecordType({
             id: item.id,
             name: item.name,
@@ -1276,6 +1287,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         }
         const records = new Map(current.records.map((item) => [item.id, item]))
         for (const item of remoteRecords) {
+          if (hasPendingWrite('record', item.id)) continue
           records.set(item.id, {
             id: item.id,
             typeId: item.recordTypeId,
@@ -1328,7 +1340,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setData((current) => ({
       ...current,
       customPages: current.customPages.map((item) => {
-        if (item.id !== id) return item
+        if (item.id !== id || isPageLocked(item)) return item
         const next = touchPage(item, patch)
         saved.value = next
         return next
@@ -1362,7 +1374,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const duplicateUserPage = useCallback((id: string) => {
     const source = data.customPages.find((item) => item.id === id)
-    if (!source) return null
+    if (!source || isPageLocked(source)) return null
     const forked = source.template ? { blocks: [] as BuilderBlock[], collections: [] as CustomRecordType[] } : forkCollections(source.blocks, data.recordTypes)
     const copy = createPage(`${source.name} 복사본`, source.icon, forked.blocks, data.customPages.length)
     copy.description = source.description
@@ -1450,7 +1462,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const savePageTemplate = useCallback((pageId: string, name?: string) => {
     const source = data.customPages.find((item) => item.id === pageId)
-    if (!source) return null
+    if (!source || isPageLocked(source)) return null
     const collections = snapshotCollections(source.blocks, data.recordTypes)
     const template = { ...createPage(name?.trim() || source.name, source.icon, cloneBlocks(source.blocks), data.pageTemplates.length), collections }
     setData((current) => ({ ...current, pageTemplates: [...current.pageTemplates, template] }))
@@ -1514,7 +1526,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         })
       }
       for (const item of input.collections) mirrorRecordTypeSave(item)
-      for (const item of input.records) mirrorRecordSave({ id: item.id, typeId: item.typeId, title: item.title, values: item.values, templateVersion: item.templateVersion }, true)
+      for (const item of input.records) mirrorRecordSave({ id: item.id, typeId: item.typeId, title: item.title, values: item.values, templateVersion: item.templateVersion })
       mirrorPageSave(input.page)
     }
     return input.page.id

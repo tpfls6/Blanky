@@ -498,9 +498,27 @@ interface WidgetProps<C> {
 | 결제 정책 위반 | 앱 스토어 제재 | Android 앱 안에서는 Play Billing만 쓴다. 웹 결제 안내 방식은 정책을 확인한 뒤 정한다 |
 | 다른 세션의 진행 중 변경(Store, Themes, Reading) | 충돌 | P5 착수 전 해당 변경이 병합됐는지 확인한다 |
 
-## 8. 미확인 사항 (검증 필요)
-- 일기에 기분(mood) 필드가 있는지(위젯 19).
-- 유료 테마 에셋이 public RLS로 실제로 노출되는지.
-- `publish_template` 경로로 게시한 diary/reading/memo 템플릿이 실제로 페이지 타입을 잃는지.
-- `scripts/workspace-builder-test.mjs`가 현재 UI와 맞지 않는지(실행해 확인해야 함).
-- 운영 환경 클라이언트 버전 분포(P0 대기 기간 산정에 필요). 지금은 버전을 수집하지 않으므로 P0에서 앱 버전 기록을 추가할 것을 검토한다.
+## 8. 확정 결정사항 (2026-11-30)
+- **메모 저장**: 별도 테이블을 만들지 않고 `custom_records`를 재사용한다. 일기의 `blanky:system:diary:v1` marker 패턴을 따르며, 기존 localStorage 메모는 서버로 안전하게 이전한다(로컬 원본 보존).
+- **데스크톱**: 공통 코드와 플랫폼 어댑터를 정리한 뒤 Tauri 기반 개발을 검토한다(P6 이후).
+- **버전 호환**: 2~4주 대기를 일괄 적용하지 않는다. 실제 사용자 수, 사용 중인 앱 버전, 업데이트 현황을 확인한 뒤 전환 방식을 정한다.
+
+## 9. 사전 검증 결과 (2026-11-30)
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 유료 테마 에셋 무단 접근 | **가능(정책상 취약)**. `themes_read`는 공개 테마의 `theme_package` jsonb를 가격과 무관하게 읽게 한다. `theme-assets`/`theme-previews` 버킷의 `can_read_theme_object`도 가격을 확인하지 않는다. `theme-packages` 버킷만 무료·소유·설치 여부를 확인한다. 운영 DB의 유료 테마는 **0개**라 현재 실제 노출은 없다 | `20261007150000_theme_store.sql:15`, `20261007170000_theme_packages.sql:36-49`, 운영 조회 |
+| 템플릿 게시·설치 시 페이지 종류 유지 | **유지되지 않음**. `publish_template(_version)`의 snapshot에 `pageType`/`fieldLabels`가 없고, `install_template`도 `template`/`field_labels`를 쓰지 않는다. diary·reading·memo 페이지를 게시하면 빈 일반 페이지로 설치된다. 로컬 모드와 공식 템플릿은 클라이언트 snapshot을 쓰므로 영향이 없다. 운영 DB의 사용자 게시 리스팅은 **0개** | `20261027160000_template_marketplace.sql:191-200,306-326` |
+| 일기 기분 필드 | **있음**. `DiaryEntry.mood?: string`, 선택지는 `pages/Diary/diaryChoices.ts`. 위젯 19(기분 캘린더)를 구현할 수 있다 | `src/types/records.ts:36` |
+| 기존 페이지 빌더 브라우저 테스트 | **무효(stale)**. `scripts/workspace-builder-test.mjs`가 없어진 생성 마법사("wizard kinds")에서 시간 초과로 실패한다. P3에서 편집 모드와 함께 다시 작성한다 | 실행 결과 |
+| 데이터 백업·마이그레이션 | **가능**. `supabase db dump --linked`로 스키마 덤프에 성공했고, `--data-only`로 데이터 백업도 된다. 로컬 Supabase(Docker)에서 전체 마이그레이션 재적용과 pgTAP 실행에 성공했다. 메모와 레이아웃은 서버가 아니라 기기 localStorage에 있으므로, 이전은 클라이언트에서 업로드하고 원본을 보존하는 방식이 백업 역할을 한다 | 실행 결과 |
+| 사용자·버전 현황 | 계정 15개, 최근 30일 로그인 13명, `user_pages` 5행, `custom_records` 23행. **앱 버전은 수집하지 않아 확인할 수 없다** | 운영 읽기 전용 조회 |
+| 플랫폼 중복·의존성 | Capacitor 분기는 1곳(`register.ts:33`), 폼팩터 분기는 `PHONE_QUERY` 20여 곳 + `IconPicker` 639px 하드코딩 1곳. 모바일 전용 컴포넌트 5종(1.1 참고). Android 네이티브 의존성은 `@capacitor/android`·`core`뿐이다. 웹·PWA·Android의 런타임 코드는 사실상 같다 | 1.1 참고 |
+| 기존 SQL 테스트 | `template_marketplace.sql` 10번("install count is protected")은 이번 변경과 무관한 테이블에서 실패한다(기존 실패로 추정) | 로컬 pgTAP |
+
+## 10. 진행 기록
+- **1단계(데이터 손실 방지)** 구현:
+  - `services/outbox.ts`: 영속 대기열. 키별로 병합하되 순서를 유지하고, 재시도 백오프 후에도 계속 실패하면 stalled로 표시한다. 대기열 항목은 버리지 않는다.
+  - `mirror.ts`가 이 outbox를 쓰도록 바꿨다.
+  - 서버 데이터를 불러와 병합할 때 아직 전송되지 않은 변경(삭제 포함)이 서버 사본에 덮이지 않게 했다.
+  - 새 스키마 페이지는 읽기 전용으로 열리며 원본을 보존한다(`isPageLocked`).
+  - 서버 트리거 `user_pages_keep_schema`가 스키마 버전을 낮추는 저장을 거부한다. 마이그레이션 파일은 로컬에서만 검증했고 **운영에는 미적용**이다.
