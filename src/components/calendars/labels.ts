@@ -1,4 +1,5 @@
 import type { AppNotification, CalendarRole } from '@blanky/types'
+import { publicUrl } from '../../platform/index.ts'
 
 export const ROLE_LABEL: Record<CalendarRole, string> = { owner: '소유자', editor: '편집자', viewer: '조회자' }
 
@@ -41,5 +42,5 @@ export function relativeTime(iso: string, now = Date.now()): string {
 }
 
 export function inviteUrl(token: string): string {
-  return `${window.location.origin}/invite/${encodeURIComponent(token)}`
+  return publicUrl(`/invite/${encodeURIComponent(token)}`)
 }

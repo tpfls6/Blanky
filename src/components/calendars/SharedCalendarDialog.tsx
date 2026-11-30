@@ -8,6 +8,7 @@ import { useCalendars } from '../../state/useCalendars.ts'
 import { useConfirm } from '../../state/useConfirm.ts'
 import { useSession } from '../../state/useSession.ts'
 import { inviteUrl, ROLE_HINT, ROLE_LABEL } from './labels.ts'
+import { publicUrl } from '../../platform/index.ts'
 
 type Tab = 'info' | 'members' | 'invite'
 
@@ -151,7 +152,7 @@ export function SharedCalendarDialog({ calendarId, onClose, onCreated }: {
       await repo.inviteByEmail(calendarId!, address, inviteRole, days)
       setEmail('')
       // Blanky has no mail server: the inviter's mail app sends the notice; sign-in links the invitation.
-      const body = `Blanky의 '${entry?.name ?? ''}' 공유 캘린더에 초대했어요.\n${window.location.origin}/schedule 에서 ${address} 계정으로 로그인하면 초대를 확인할 수 있어요.`
+      const body = `Blanky의 '${entry?.name ?? ''}' 공유 캘린더에 초대했어요.\n${publicUrl('/schedule')} 에서 ${address} 계정으로 로그인하면 초대를 확인할 수 있어요.`
       setMailto(`mailto:${encodeURIComponent(address)}?subject=${encodeURIComponent('Blanky 공유 캘린더 초대')}&body=${encodeURIComponent(body)}`)
       await reload()
     }, `${address}에 초대를 보냈어요. 가입된 계정이면 바로 알림이 가고, 아니면 해당 이메일로 로그인할 때 연결돼요.`)

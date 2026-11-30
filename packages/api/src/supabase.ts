@@ -14,7 +14,7 @@ export function isSupabaseConfigValid(config: SupabasePublicConfig): boolean {
   return isHttpUrl(config.url.trim()) && config.anonKey.trim().length > 0
 }
 
-/** Shared client factory. Web passes Vite env, mobile passes Expo public env. */
+/** Shared client factory for the web app, PWA and Capacitor Android app (all pass Vite env). */
 export function createSupabaseClient(
   config: SupabasePublicConfig,
 ): SupabaseClient<Database> | null {

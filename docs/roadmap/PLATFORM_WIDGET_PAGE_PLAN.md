@@ -532,3 +532,14 @@ interface WidgetProps<C> {
     - 다른 기기에서 삭제된 메모는 이 기기의 휴지통으로 옮긴다.
     - 앱이 포그라운드로 돌아오거나 다시 온라인이 되면(30초 간격 제한) 다시 불러온다.
   - 롤백: 클라이언트만 이전 버전으로 되돌리면 된다. 로컬 원본이 남아 있고, 서버 레코드는 시스템 타입이라 UI에 노출되지 않는다.
+- **3단계(공통 로직·플랫폼 정리)**: 범위를 줄여 진행했다.
+  - `src/platform/`을 추가했다. 네이티브 여부, PWA 여부, 외부 공개 URL, 인증 리디렉트를 한곳에서 판단한다.
+  - Capacitor 직접 참조와 `window.location.origin` 외부 링크 6곳을 이 모듈로 옮겼다.
+    - **동작 변화(Android 앱만)**: 초대 링크, 공유 링크, 가입 확인 메일 리디렉트가 `https://localhost` 대신 배포 주소(`VITE_PUBLIC_APP_URL`, 기본 myblanky.vercel.app)를 가리킨다.
+    - Google OAuth 리디렉트는 8단계(딥링크)에서 바꾼다.
+  - 죽은 코드(`workspace/Sources.tsx`, `BLANKY_SOURCES`)와 Expo 주석을 제거했다.
+  - `packages/scheduling` 상대경로 import는 **유지**한다. node 단위 테스트가 Vite alias를 해석하지 못하기 때문이다(기술 부채 1.6의 판단을 정정).
+  - `packages/core` 신설은 4단계(위젯 레지스트리)에서 실제 소비자가 생길 때 진행한다.
+- 브라우저 회귀 결과:
+  - 기존 실패(기준 커밋 4d7f872에서도 동일): `mobile-ux-browser-test`(tab-header-alignment, nav-more-current, desktop-unchanged), `shared-calendar-browser-test`("realtime insert on member").
+  - `shared-calendar-browser-test`의 "member is notified on the phone" 단계는 데스크톱 사이드바 벨만으로 대기 조건이 충족되는 경쟁 조건이 있다. 모바일 헤더가 그려지기 전에 검사하면 실패한다(테스트 측 타이밍 문제, 기능 정상 확인).

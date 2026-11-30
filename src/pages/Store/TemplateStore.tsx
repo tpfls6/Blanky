@@ -10,6 +10,7 @@ import { useI18n } from '../../i18n/useI18n.ts'
 import { isSupabaseConfigured } from '../../services/supabase/client.ts'
 import { useLibrary } from '../../state/useLibrary.ts'
 import { useSession } from '../../state/useSession.ts'
+import { publicUrl } from '../../platform/index.ts'
 import {
   getTemplate,
   installTemplate,
@@ -236,7 +237,7 @@ export function TemplateDetailPage() {
               {installed ? t('templates.openInstalled') : t('templates.install')}
             </button>
             <button type="button" className="btn btn-line" onClick={() => { if (!user) return; void toggleFavorite(user.id, listing.id, !favored).then(refresh) }}>{favored ? t('templates.unfavorite') : t('templates.favorite')}</button>
-            <button type="button" className="btn btn-ghost" onClick={() => void navigator.clipboard.writeText(window.location.origin + sharePath(listing.id)).then(() => setMessage(t('templates.copied')))}>{t('templates.share')}</button>
+            <button type="button" className="btn btn-ghost" onClick={() => void navigator.clipboard.writeText(publicUrl(sharePath(listing.id))).then(() => setMessage(t('templates.copied')))}>{t('templates.share')}</button>
             <button type="button" className="btn btn-ghost" onClick={() => { const reason = window.prompt(t('templates.reportAsk')); if (reason) void reportTemplate(listing.id, reason).then(() => setMessage(t('templates.reported'))) }}>{t('templates.report')}</button>
             {state.admin ? (
               <>

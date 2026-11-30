@@ -5,9 +5,10 @@ import {
   signInWithGoogle as startGoogleSignIn,
 } from '@blanky/api'
 import { getSupabaseClient, getSupabasePublicConfig } from '../supabase/client.ts'
+import { authRedirectUrl } from '../../platform/index.ts'
 
 export async function signInWithGoogle(): Promise<void> {
-  await startGoogleSignIn(getSupabaseClient(), getSupabasePublicConfig(), `${window.location.origin}/`)
+  await startGoogleSignIn(getSupabaseClient(), getSupabasePublicConfig(), authRedirectUrl())
 }
 
 export async function getCurrentUserId(): Promise<string | null> {
