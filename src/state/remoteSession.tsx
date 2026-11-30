@@ -6,6 +6,7 @@ import { emailError, passwordError, signupErrors, type SignupInput } from '../ut
 import { SessionContext, type Account, type SignupOutcome } from './useSession.ts'
 import { retainLegacyLibrary } from '../services/auth/legacyLibrary.ts'
 import { publicUrl } from '../platform/index.ts'
+import { touchClientDevice } from '../services/devices/index.ts'
 
 export function RemoteSessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Account | null>(null)
@@ -21,6 +22,7 @@ export function RemoteSessionProvider({ children }: { children: ReactNode }) {
       if (cancelled) return
       const account = authUser ? accountFromAuth(authUser) : null
       if (account) retainLegacyLibrary(account)
+      if (account) void touchClientDevice(account.id).catch(() => undefined)
       if (account) setAuthError('')
       setUser(account); setLoading(false)
     }

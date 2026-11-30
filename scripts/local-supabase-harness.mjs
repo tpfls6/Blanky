@@ -9,7 +9,7 @@ import { createClient } from '@supabase/supabase-js'
 export const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 export const q = value => JSON.stringify(value)
 
-export async function startLocal(port) {
+export async function startLocal(port, root = process.cwd()) {
   const status = JSON.parse(execFileSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', 'supabase.cmd status -o json'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }))
   const api = status.API_URL
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(api)) throw new Error('Local Supabase is not running (supabase start)')
@@ -19,12 +19,20 @@ export async function startLocal(port) {
   const cached = (await readdir(cache).catch(() => [])).filter(name => name.startsWith('chromium_headless_shell-')).sort().at(-1)
   const chromium = process.env.WORKSPACE_TEST_CHROMIUM ?? (cached ? join(cache, cached, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe') : null)
   if (!chromium) throw new Error('Set WORKSPACE_TEST_CHROMIUM to a Chromium executable')
-  const server = spawn(process.execPath, ['--input-type=module', '-e', `import { createServer } from "vite"; const s = await createServer({ server: { host: "127.0.0.1", port: ${port}, strictPort: true } }); await s.listen();`], {
-    env: { ...process.env, VITE_SUPABASE_URL: api, VITE_SUPABASE_ANON_KEY: status.ANON_KEY }, windowsHide: true, stdio: 'pipe',
-  })
-  let serverOutput = ''
-  server.stdout.on('data', data => { serverOutput += data }); server.stderr.on('data', data => { serverOutput += data })
-  for (let i = 0; i < 300; i++) { try { if ((await fetch(base)).ok) break } catch { /* starting */ } await pause(100); if (i === 299) throw new Error(serverOutput) }
+  const servers = []
+  /** Serves the app from `dir` (another worktree, e.g. the deployed version) against the same local stack. */
+  async function serve(servePort, dir) {
+    const url = `http://127.0.0.1:${servePort}`
+    const server = spawn(process.execPath, ['--input-type=module', '-e', `import { createServer } from "vite"; const s = await createServer({ cacheDir: ".tmp/vite-cache-${servePort}", server: { host: "127.0.0.1", port: ${servePort}, strictPort: true } }); await s.listen();`], {
+      cwd: dir, env: { ...process.env, VITE_SUPABASE_URL: api, VITE_SUPABASE_ANON_KEY: status.ANON_KEY }, windowsHide: true, stdio: 'pipe',
+    })
+    servers.push(server)
+    let serverOutput = ''
+    server.stdout.on('data', data => { serverOutput += data }); server.stderr.on('data', data => { serverOutput += data })
+    for (let i = 0; i < 300; i++) { try { if ((await fetch(url)).ok) break } catch { /* starting */ } await pause(100); if (i === 299) throw new Error(serverOutput) }
+    return url
+  }
+  await serve(port, root)
   const devices = []
   const users = []
 
@@ -37,7 +45,7 @@ export async function startLocal(port) {
     return { id: data.user.id, email, password }
   }
 
-  async function device() {
+  async function device(appBase = base) {
     const profile = await mkdtemp(join(tmpdir(), 'blanky-local-test-'))
     const browser = spawn(chromium, ['--headless', '--no-sandbox', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--window-size=1440,1000', 'about:blank'], { windowsHide: true, stdio: 'pipe' })
     let output = ''
@@ -67,7 +75,7 @@ export async function startLocal(port) {
     }
     const navigate = async url => {
       const loaded = new Promise(resolve => { loadResolve = resolve })
-      await send(url ? 'Page.navigate' : 'Page.reload', url ? { url: url.startsWith('http') ? url : base + url } : {})
+      await send(url ? 'Page.navigate' : 'Page.reload', url ? { url: url.startsWith('http') ? url : appBase + url } : {})
       await loaded
     }
     const wait = async (expression, label, tries = 300) => {
@@ -96,10 +104,10 @@ export async function startLocal(port) {
   }
 
   return {
-    api, admin, anonKey: status.ANON_KEY, base, createUser, device,
+    api, admin, anonKey: status.ANON_KEY, base, createUser, device, serve,
     async stop() {
       for (const item of devices) await item.close()
-      server.kill()
+      for (const server of servers) server.kill()
       for (const id of users) await admin.auth.admin.deleteUser(id)
     },
   }

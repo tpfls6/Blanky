@@ -543,3 +543,43 @@ interface WidgetProps<C> {
 - 브라우저 회귀 결과:
   - 기존 실패(기준 커밋 4d7f872에서도 동일): `mobile-ux-browser-test`(tab-header-alignment, nav-more-current, desktop-unchanged), `shared-calendar-browser-test`("realtime insert on member").
   - `shared-calendar-browser-test`의 "member is notified on the phone" 단계는 데스크톱 사이드바 벨만으로 대기 조건이 충족되는 경쟁 조건이 있다. 모바일 헤더가 그려지기 전에 검사하면 실패한다(테스트 측 타이밍 문제, 기능 정상 확인).
+- **보완 작업(2026-11-30, 2차)**
+  - 유료 테마
+    - 유료 공개 테마의 행(패키지·CSS)은 제작자와 권한 보유자(`user_themes`)만 읽는다. 이 권한은 클라이언트가 직접 만들 수 없다.
+    - 스토어 목록은 `store_paid_themes()`가 패키지가 빠진 필드만 돌려준다.
+    - Storage는 `theme_object_allowed()`가 권한을 판정한다. 미리보기는 공개, 에셋과 패키지는 권한이 필요하다.
+  - 템플릿 페이지 종류
+    - `publish_template(_version)` snapshot에 `pageType`과 `fieldLabels`를 넣는다. 일기·독서·메모 항목은 게시하지 않는다.
+    - `install_template`이 `template`과 `field_labels`를 저장하고 페이지 레코드 타입을 만든다.
+  - 앱 버전 기록
+    - `client_devices` 테이블(기기 무작위 id, 빌드, 플랫폼, 시각)에 기록한다.
+    - `user_preferences`는 쓰지 않았다. 행이 바뀌면 플래너 승인이 초기화되기 때문이다(`lock_planner_owner`).
+    - **구버전 앱은 기록하지 않는다.** 따라서 "최근 접속했는데 기기 행이 없는 계정"이 구버전 사용자다.
+  - **구버전 저장 차단 강화(중요)**
+    - 호환성 테스트에서 실제 구버전(배포본 4b98aa8)이 v2 페이지를 저장하면 `schema_version`은 2로 둔 채 블록만 비우는 것을 확인했다.
+    - 그래서 페이지 쓰기에만 `x-blanky-page-schema` 헤더를 보내고, 서버 트리거가 헤더 없는 쓰기를 schema 1로 판정해 더 높은 버전 페이지의 수정·삭제를 거부하게 했다.
+    - Edge Function CORS가 헤더를 고정 목록으로 허용하므로 전역 헤더는 쓰지 않는다.
+    - 운영 preflight에서 REST, Storage, Auth가 이 헤더를 허용하는 것을 확인했다.
+  - **v2 설계 규칙(추가)**: v2 데이터는 구버전이 쓰지 않는 새 컬럼(`widgets`, `layouts` 등)에 둔다. 구버전이 이해하지 못하는 블록 타입은 `blocks`에 넣지 않는다.
+  - 기존 테스트 정비
+    - `workspace-builder-test`: 현재 UI(패키지 → 페이지 생성)를 기준으로 다시 작성했다.
+    - `mobile-ux-browser-test`: 일기 헤더에 공통 클래스를 추가했다(제품 수정). 휴지통 등 하위 화면의 뒤로 가기 링크를 반영했고, 헤드리스 포인터 환경의 hover 기대값을 고쳤다.
+    - 독서 상태 필터의 데스크톱 `display:contents`를 복원했다(8beffa9에서 실수로 삭제됨).
+    - `shared-calendar-browser-test`: 폰 편집기 셀렉터를 갱신하고 경쟁 조건을 제거했다.
+    - SQL 테스트: `template_marketplace`(관리자를 겸한 제작자는 트리거 예외), `theme_packages`(깨진 `$$` 인용, Storage의 직접 삭제 금지), `google_calendar_peer`(plan 수 불일치)를 고쳤다.
+- **통합 검증(2026-11-30, 3차)**
+  - 브라우저 회귀: 51개 중 기준 커밋(배포본 4b98aa8)에서도 실패하던 17개를 원인별로 분류했다.
+    - 데스크톱/폰 레이아웃 경계 변경(e508e50, 태블릿 = 폰), 폰 월간 홈 도입, `/` 홈 제거, 다이어리·독서 재디자인으로 낡은 테스트: 해당 테스트를 현재 UI에 맞게 고쳤다.
+    - 헤드리스 Chromium에 hover 포인터가 없는 문제: 기대값을 `matchMedia`에 맞췄다.
+    - 테스트 경쟁 조건(시트 애니메이션 중 클릭, 온보딩 투어의 '다음' 버튼과 충돌): 대기 조건을 보강하고 클릭 범위를 좁혔다.
+  - 이번 브랜치에서만 실패하던 1개(`schedule-draft-sheet`): e508e50의 레이아웃 경계 변경을 반영하지 않은 테스트였다.
+  - **수정하지 않고 남긴 것**
+    - `personalization-browser-test`(실제 AI·운영 테스트 계정 사용): 개별 적용 직후 '다른 기기에서 초안이 변경되었어요' 오탐 알림이 성공 메시지를 가린다. 실제 버그이며 기준 커밋에서도 같다.
+    - `weekly-timetable-browser-test` 마지막 사례: AI가 없는 로컬 모드에서 복합 문장을 메모로 저장하던 동작이 사라졌다. 지금은 'AI 분석이 아직 설정되지 않았어요'만 표시하고, 입력은 유지된다. 제품 결정이 필요하다.
+    - `workspace-pointer-drag-test`: 설치되지 않은 playwright 패키지가 필요하다(환경 문제).
+  - **운영 접근 주의**: 이름에 `live`가 없는 `personalization`, `planner-drafts`, `ai-weekly-edge` 테스트도 운영 Supabase에 임시 테스트 계정을 만들고 지운다. 정리가 끝났는지 확인했다(남은 계정 0개).
+  - 백업 복원: 운영 덤프를 로컬 격리 DB(운영과 같은 마이그레이션 단계)에 복원했다.
+    - 25개 테이블, 836행이 운영과 내용 해시까지 일치했다. `auth.users`는 이후 바뀐 로그인 시각을 빼면 일치한다.
+    - 그 위에 신규 마이그레이션 4개를 적용해도 데이터가 그대로였다.
+    - 검증이 끝난 뒤 로컬 DB를 초기화했다.
+    - 로컬 CLI와 운영의 auth/storage 내부 스키마 버전 차이로, 세션·토큰 같은 일시 데이터와 `storage.buckets` 행은 복원 대상에서 뺐다. 실제 복구는 운영과 같은 버전의 프로젝트에 수행해야 한다.
