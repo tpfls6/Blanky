@@ -1,8 +1,9 @@
-import { createCategoryRepository, createRecordRepository } from '@blanky/api'
+import { createCategoryRepository, createRecordRepository, createSystemRecordStore, LAYOUT_KIND, MEMO_KIND, systemTypeId } from '@blanky/api'
 import { isPageLocked, type UserPage } from '../features/builder/schema.ts'
 import type { CustomRecordType } from '../features/records/schema.ts'
 import { deleteUserPage, upsertUserPage } from './pages/index.ts'
-import type { FieldValue } from '../types/records.ts'
+import type { FieldValue, Memo } from '../types/records.ts'
+import { layoutFromRecord, layoutValues, memoFromRecord, memoValues, type LayoutState } from '../state/systemSync.ts'
 import type { WorkspaceCategory } from '../types/work.ts'
 import { getCurrentUserId } from './auth/index.ts'
 import { getSupabaseClient, isSupabaseConfigured } from './supabase/client.ts'
@@ -125,6 +126,35 @@ const handlers: OutboxHandlers = {
     await session()
     await deleteUserPage((payload as { id: string }).id)
   },
+  async 'memo.save'(payload) {
+    const memo = (payload as { memo: Memo }).memo
+    const current = await session()
+    await createSystemRecordStore(current.client, current.userId, MEMO_KIND).save(memo.id, memo.title, memoValues(memo))
+  },
+  async 'memo.delete'(payload) {
+    const current = await session()
+    await createSystemRecordStore(current.client, current.userId, MEMO_KIND).remove((payload as { id: string }).id)
+  },
+  async 'layout.save'(payload) {
+    const state = (payload as { state: LayoutState }).state
+    const current = await session()
+    await createSystemRecordStore(current.client, current.userId, LAYOUT_KIND).save('page-layouts', 'Page layouts', layoutValues(state))
+  },
+}
+
+/** Memos and page layouts as stored on the server for the signed-in user. */
+export async function fetchSystemData(): Promise<{ memos: Memo[]; layout: LayoutState | null }> {
+  const current = await session()
+  const [memoRows, layoutRows] = await Promise.all([
+    createSystemRecordStore(current.client, current.userId, MEMO_KIND).list(),
+    createSystemRecordStore(current.client, current.userId, LAYOUT_KIND).list(),
+  ])
+  return { memos: memoRows.map(memoFromRecord), layout: layoutRows[0] ? layoutFromRecord(layoutRows[0]) : null }
+}
+
+/** Record type ids that hold memos and layouts; the general record merge leaves these alone. */
+export function systemSyncTypeIds(userId: string): string[] {
+  return [systemTypeId(userId, MEMO_KIND.salt), systemTypeId(userId, LAYOUT_KIND.salt)]
 }
 
 export const coalesceMirror: OutboxCoalesce = (queued, next) => {
@@ -175,7 +205,8 @@ export function bindMirror(userId: string | null) {
 }
 
 /** True while a local change to this row has not reached Supabase yet. */
-export function hasPendingWrite(kind: 'page' | 'record' | 'recordType' | 'category', id: string) {
+export function hasPendingWrite(kind: 'page' | 'record' | 'recordType' | 'category' | 'memo' | 'layout', id: string) {
+  if (kind === 'layout') return outbox.has('layout')
   return outbox.has(`${kind}:${id}`)
 }
 
@@ -221,4 +252,17 @@ export function mirrorPageSave(page: UserPage, kind: 'page' | 'template' = 'page
 
 export function mirrorPageDelete(id: string): void {
   outbox.enqueue(`page:${id}`, 'page.delete', { id })
+}
+
+export function mirrorMemoSave(memo: Memo): void {
+  // Typing autosaves often; a short delay sends one write for a burst of edits.
+  outbox.enqueue(`memo:${memo.id}`, 'memo.save', { memo }, 800)
+}
+
+export function mirrorMemoDelete(id: string): void {
+  outbox.enqueue(`memo:${id}`, 'memo.delete', { id })
+}
+
+export function mirrorLayoutSave(state: LayoutState): void {
+  outbox.enqueue('layout', 'layout.save', { state }, 600)
 }
