@@ -266,7 +266,9 @@ try {
       await pause(800)
       const more = await evaluate('document.querySelector("[data-mobile-tab=more]").getAttribute("aria-current")')
       if (more !== 'page') return 'more not current: ' + more
-      await tap('[data-mobile-tab=more]')
+      // Sub-pages of More (like the trash) show a back arrow to /more in place of the top-bar menu link.
+      await evaluate(`[...document.querySelectorAll('a[href="/more"]')].find(a => a.getBoundingClientRect().width > 0)?.setAttribute('data-test-more', '')`)
+      await tap('[data-test-more]')
       for (let i = 0; i < 50 && !(await evaluate('Boolean(document.querySelector("[data-more-page]"))')); i++) await pause(100)
       const state = await evaluate('(() => { const p = document.querySelector("[data-more-page]"); if (!p || location.pathname !== "/more") return "menu page missing"; if (document.querySelector("dialog[open]")) return "menu is modal"; const rows = [...p.querySelectorAll(".more-row, .more-tiles a")]; return rows.every(r => r.getBoundingClientRect().height >= 44) ? "ok" : "small touch target" })()')
       if (width === 390) await shot('nav-more-page')
@@ -1063,7 +1065,10 @@ try {
     await navigate(base + '/schedule?add=quick')
     await pause(800)
     await shot('desktop-home')
-    return memo === '0' ? 'ok' : 'memo actions opacity ' + memo
+    // Row actions hide until hover only with a mouse. Headless Chromium has no pointing device (and touch
+    // emulation leaves it reporting pointer: coarse), so the expectation follows what the page reports.
+    const mouse = await evaluate('matchMedia("(hover: hover) and (pointer: fine)").matches')
+    return memo === (mouse ? '0' : '1') ? 'ok' : 'memo actions opacity ' + memo + ' with mouse=' + mouse
   })
 
   if (errors.length) { log('page errors: ' + errors.slice(0, 3).join(' | ')); failures.push('page-errors') }

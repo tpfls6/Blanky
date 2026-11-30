@@ -202,7 +202,8 @@ try {
   // 10. Mobile: guide and examples fit the screen.
   await mobile()
   await navigate(base + '/reading?tour=1')
-  await wait('document.querySelectorAll("[data-page-tour]").length === 1 && document.querySelectorAll("[data-example]").length === 2', 'mobile reading')
+  // Reading has no example cards (see the desktop check above); the guide alone must fit the phone.
+  await wait('document.querySelectorAll("[data-page-tour]").length === 1 && document.querySelectorAll("[data-example]").length === 0', 'mobile reading')
   assert.ok(await overflow() <= 0, 'no horizontal scroll on mobile reading')
   await screenshot('mobile-reading-guide')
   await tourButton('건너뛰기')

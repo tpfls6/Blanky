@@ -109,16 +109,12 @@ try {
   }
   await evaluate('document.documentElement.classList.remove("dark")');
   await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="\uC644\uB8CC \uBCF4\uAE30").click()');
-  for (const width of [1440,390]) {
-    await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width===390});
+  // Desktop task list only: phones (and tablets) use the month home's tasks page, whose checkbox is covered
+  // by mobile-layout-browser-test (.mcal-tk-main). The old phone pager no longer exists.
+  for (const width of [1440]) {
+    await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
     await evaluate('[...document.querySelectorAll("button[aria-controls^=tasks-]")].filter(b=>b.getAttribute("aria-expanded")==="false").forEach(b=>b.click())');
     await pause(350);
-    // On phones the task list is the second pane of the schedule pager.
-    if (width===390) {
-      await wait('!!document.querySelector("[data-schedule-tab=tasks]")','mobile pager');
-      await click('[data-schedule-tab=tasks]');
-      await wait('!document.querySelector("[data-schedule-pane=tasks]").inert && Math.abs(document.querySelector("[data-schedule-pane=tasks]").getBoundingClientRect().left)<2','tasks pane');
-    }
     const recommendation='button[aria-label="No deadline \uC2DC\uAC04 \uCD94\uCC9C"]';
     assert.equal(await evaluate('(()=>{const button=document.querySelector('+q(recommendation)+');const date=button.previousElementSibling;const b=button.getBoundingClientRect(),d=date.getBoundingClientRect();return b.width>0&&b.width<100&&b.height>0&&b.height<32&&Math.abs(b.top-d.top)<10&&b.left>=d.right&&b.right<=innerWidth})()'),true,'compact recommendation beside date');
     await evaluate('document.querySelector('+q(recommendation)+').scrollIntoView({block:"center"})');

@@ -185,7 +185,7 @@ export function DiaryPhoneList({
   return (
     <div className="memo-phone diary-phone" data-picking={picking ? '' : undefined}>
       <h1 className="sr-only">{heading}</h1>
-      <div className="memo-phone-head" data-app-bar={appBar ? '' : undefined}>
+      <div className={appBar ? 'memo-phone-head mobile-tab-header' : 'memo-phone-head'} data-app-bar={appBar ? '' : undefined}>
         {picking ? <>
           <button type="button" className={iconClass} aria-label={t('diary.closePick')} onClick={stopPicking}>
             <X size={22} strokeWidth={1.7} aria-hidden="true" />
@@ -205,7 +205,7 @@ export function DiaryPhoneList({
           </button> : null}
         </> : <>
           {appBar ? <MobileMoreLink className="mcal-ib" iconClassName="size-5.5" strokeWidth={1.6} /> : null}
-          <button type="button" data-tour="diary-filter" className="memo-phone-folder" aria-expanded={filterOpen} aria-controls={menuId} aria-label={t('diary.filterButton', { name: filterName, count: countOf(filter) })} onClick={() => setFilterOpen(open => !open)}>
+          <button type="button" data-tour="diary-filter" className={appBar ? 'memo-phone-folder mobile-tab-title' : 'memo-phone-folder'} aria-expanded={filterOpen} aria-controls={menuId} aria-label={t('diary.filterButton', { name: filterName, count: countOf(filter) })} onClick={() => setFilterOpen(open => !open)}>
             <span>{filterName}</span><small>{countOf(filter)}</small>
             <ChevronDown size={18} strokeWidth={1.7} aria-hidden="true" />
           </button>

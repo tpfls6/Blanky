@@ -196,7 +196,8 @@ try {
   const box = await evaluate(`(() => { const r = ${cell('2026-10-14')}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 6 } })()`)
   const idleBg = await evaluate(`getComputedStyle(${cell('2026-10-14')}).backgroundColor`)
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y }); await pause(250)
-  assert.notEqual(await evaluate(`getComputedStyle(${cell('2026-10-14')}).backgroundColor`), idleBg, 'hover background')
+  // Tailwind 4 applies hover: only under (hover: hover); headless Chromium has no hovering pointer.
+  if (await evaluate('matchMedia("(hover: hover)").matches')) assert.notEqual(await evaluate(`getComputedStyle(${cell('2026-10-14')}).backgroundColor`), idleBg, 'hover background')
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 })
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount: 1 })
   await wait("document.querySelector('[data-calendar-cell=\"2026-10-14\"]')?.dataset.selected === \"true\"", 'empty cell area selects day')
@@ -227,7 +228,7 @@ try {
   for (const width of [390, 768, 1440]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 700 }); await pause(200)
     assert.equal(await evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), true, 'no page overflow ' + width)
-    if (width < 768) {
+    if (width < 1024) { // phone layout up to 1023px (tablets included since e508e50)
       // Phones render the month calendar home (MobileCalendarHome), not the detailed grid.
       await wait('!!document.querySelector("[data-schedule-mobile] .mcal-cell")', 'phone month grid')
       assert.equal(await evaluate('(g => g.scrollWidth <= g.clientWidth + 1)(document.querySelector(".mcal-grid"))'), true, 'no phone grid overflow')

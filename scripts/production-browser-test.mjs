@@ -90,7 +90,7 @@ try {
  await navigate(base+'/diary');await wait('document.querySelector(".diary-page")','built Diary route');
  await navigate(base+'/store');await wait('!!document.querySelector("[data-tour=store-tabs]")','built Theme route');
  await navigate(base+'/reading');await wait('document.querySelector("button[aria-label]")','built Reading route');
- await click('button[aria-label="새 책장"]');await button('📚 아이콘 선택').catch(()=>evaluate('[...document.querySelectorAll("button")].find(el=>el.textContent.includes("아이콘 선택")).click()'));
+ await click('button[aria-label="새 책장"]');await wait('!!document.querySelector(".reading-modal button[aria-label=\\"아이콘 선택\\"]")','shelf icon button');await evaluate('document.querySelector(".reading-modal button[aria-label=\\"아이콘 선택\\"]").click()');
  await button('아이콘');await wait('document.querySelector(".reading-icon-results svg")','full lazy icon catalog');
  assert.ok(await evaluate('document.querySelector(".reading-icon-panel").textContent.includes("1854개")'),'full catalog stays intact');
  assert.equal(errors.length,0,errors.join('\n'));

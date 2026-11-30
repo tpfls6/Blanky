@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 
 const started = new Date().toISOString()
-const evidenceDir = resolve(process.env.BLANKY_AUDIT_DIR ?? 'c:/Users/serin/Github/Blanky/.audit/runs', 'workspace-builder-views')
+const evidenceDir = resolve(process.env.BLANKY_AUDIT_DIR ?? '.tmp/test-evidence', 'workspace-builder')
 await mkdir(evidenceDir, { recursive: true })
 const logLines = [`started ${started}`]
 function log(line) {
@@ -101,30 +101,27 @@ async function shot(name) {
   log('screenshot ' + name + '.png')
 }
 const q = (value) => JSON.stringify(value)
+
+// Builder pages as the app makes them today: there is no creation wizard any more. A page comes from a
+// .blankytpl package (커스텀 템플릿 → 새 템플릿 → file import → 페이지 생성하기) or from the store.
+// Import, preview and package conflicts are covered by template-package-browser-test; diary, reading and
+// memo page types by custom-page-features-browser-test; delete/restore by custom-page-trash-browser-test.
+// This test covers what is left: block pages with a collection, data isolation between two pages made from
+// one package, renaming on desktop and in the phone ⋯ sheet, and that built-in pages stay untouched.
 const owner = '11111111-1111-4111-8111-111111111111'
 const library = 'blanky.library.' + owner
+const packagePath = resolve('examples/workout-record.blankytpl')
+const lib = (expression) => `(() => { const lib = JSON.parse(localStorage.getItem(${q(library)})); return ${expression} })()`
 
 async function finish(ok, extra) {
-  const payload = {
-    started,
-    ended: new Date().toISOString(),
-    ok,
-    log: logLines,
-    errors,
-    extra: extra ?? null,
-    serverTail: serverOutput.slice(-1500),
-  }
+  const payload = { started, ended: new Date().toISOString(), ok, log: logLines, errors, extra: extra ?? null, serverTail: serverOutput.slice(-1500) }
   await writeFile(join(evidenceDir, 'result.json'), JSON.stringify(payload, null, 2))
   await writeFile(join(evidenceDir, 'log.txt'), logLines.join('\n') + '\n')
 }
 
-function setFieldSrc() {
-  return `const set = (el, value) => { if (!el) return; const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }`
-}
-
-async function clickText(text) {
+async function clickText(text, scope = 'document') {
   const ok = await evaluate(`(() => {
-    const node = [...document.querySelectorAll("button,a")].find((el) => el.textContent.replace(/\\s+/g, " ").includes(${q(text)}))
+    const node = [...${scope}.querySelectorAll("button,a")].find((el) => el.textContent.replace(/\\s+/g, " ").trim() === ${q(text)})
     node?.click()
     return Boolean(node)
   })()`)
@@ -132,56 +129,39 @@ async function clickText(text) {
 }
 
 async function setInput(selector, value) {
-  await evaluate(`(() => { ${setFieldSrc()}; set(document.querySelector(${q(selector)}), ${q(value)}); })()`)
+  await evaluate(`(() => { const el = document.querySelector(${q(selector)}); const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, "value").set.call(el, ${q(value)}); el.dispatchEvent(new Event("input", { bubbles: true })) })()`)
 }
 
-async function setLabeled(label, value) {
-  await evaluate(`(() => {
-    ${setFieldSrc()}
-    const lab = [...document.querySelectorAll("label")].find((el) => (el.querySelector("span")?.textContent || el.textContent).trim().startsWith(${q(label)}))
-    set(lab?.querySelector("input,textarea"), ${q(value)})
-  })()`)
+async function upload(file) {
+  const doc = await send('DOM.getDocument')
+  const found = await send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: 'main input[type=file]' })
+  assert.ok(found.nodeId, 'import input')
+  await send('DOM.setFileInputFiles', { nodeId: found.nodeId, files: [file] })
 }
 
-async function createPage(kind, name, labels) {
+const installedCards = '[...document.querySelectorAll("main article")].filter(el => el.querySelector("h2")?.textContent === "운동 기록")'
+
+async function openMaker() {
   await navigate(base + '/custom')
-  await wait('document.querySelector("h1")?.textContent.includes("커스텀 템플릿")', 'custom hub')
-  await evaluate('document.querySelector("[data-tour=new-page]")?.click()')
-  await wait('[...document.querySelectorAll("button")].some(b => b.textContent.includes("일기형"))', 'wizard kinds')
-  await clickText(kind)
-  await wait('document.querySelector(\'input[aria-label="페이지 이름"]\')', 'name field')
-  await setInput('input[aria-label="페이지 이름"]', name)
-  await clickText('다음')
-  await wait('document.querySelector("label input")', 'field labels')
-  for (const [from, to] of labels) await setLabeled(from, to)
-  await clickText('다음')
-  await wait('[...document.querySelectorAll("button")].some(b => b.textContent.trim()==="페이지 만들기")', 'preview')
-  await clickText('페이지 만들기')
-  await wait('location.pathname.startsWith("/pages/")', name + ' route')
-  await wait('document.querySelector("h1")?.textContent.trim()===' + q(name), name + ' heading')
-  await wait('document.getElementById("app-sidebar").innerText.includes(' + q(name) + ')', name + ' sidebar')
-  const id = await evaluate('location.pathname.split("/")[2]')
-  log('created ' + kind + ' ' + name + ' ' + id)
-  return id
+  await wait('document.querySelector("[data-tour=new-page]")', 'custom hub')
+  await evaluate('document.querySelector("[data-tour=new-page]").click()')
+  await wait('document.querySelector("main input[type=file]")', 'template maker')
 }
 
-function titlesOf(name) {
-  return `(() => {
-    const lib = JSON.parse(localStorage.getItem(${q(library)}))
-    const page = lib.customPages.find((item) => item.name === ${q(name)})
-    return lib.records.filter((item) => item.typeId === page.id).map((item) => item.title)
-  })()`
-}
-
-async function finishOk(extra) {
-  assert.equal(errors.length, 0, errors.join('\n'))
-  await finish(true, extra)
-  log('PASS template pages crud isolation builtins')
+// Installed packages are listed in the hub with a live preview and 페이지 생성하기.
+async function createFromPackage() {
+  await navigate(base + '/custom')
+  await wait(installedCards + '.length === 1', 'installed package card')
+  await evaluate(`[...${installedCards}[0].querySelectorAll("button")].find(b => b.textContent.trim() === "페이지 생성하기").click()`)
+  await wait('location.pathname.startsWith("/pages/")', 'page created')
+  await wait('document.body.innerText.includes("세트")', 'collection rendered')
+  return evaluate('location.pathname.split("/")[2]')
 }
 
 try {
   await send('Page.enable')
   await send('Runtime.enable')
+  await send('DOM.enable')
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
   await send('Page.addScriptToEvaluateOnNewDocument', {
     source: '(' + (() => {
@@ -190,116 +170,84 @@ try {
       localStorage.setItem('blanky.accounts.v1', JSON.stringify([{ id: owner, name: 'Test', nickname: 'Test', email: 'test@example.test', password: 'test-only', avatar: null }]))
       localStorage.setItem('blanky.session.v1', owner)
       localStorage.setItem('blanky.library.' + owner, JSON.stringify({
-        categories: [],
-        items: [],
-        settings: { locale: 'ko', customTemplatesGuideSeen: true },
-        customPages: [],
-        pageTemplates: [],
-        recordTypes: [],
-        records: [],
+        categories: [], items: [], customPages: [], pageTemplates: [], recordTypes: [], records: [],
+        settings: { locale: 'ko', onboardingDone: true, onboardingPages: ['memo', 'diary', 'reading', 'custom'], customTemplatesGuideSeen: true },
       }))
       localStorage.setItem('workspace-test-seeded', '1')
     }).toString() + ')()',
   })
 
-  await navigate(base + '/custom')
-  await wait('localStorage.getItem("blanky.session.v1")==="' + owner + '"', 'seeded session')
+  // 1. Install the example package once and make two pages from it.
+  await openMaker()
   log('logged in as seeded local user')
-  await wait('document.querySelector("h1")?.textContent.includes("커스텀 템플릿")', 'custom hub')
-  await wait('document.querySelector("[data-tour=new-page]")', 'new record')
-  await shot('01-custom-hub')
+  await upload(packagePath)
+  await wait('document.querySelector(".theme-import-review")', 'import review')
+  await clickText('템플릿 추가')
+  await wait('document.querySelector("main").innerText.includes("내 템플릿에 저장했습니다")', 'installed')
+  await shot('01-template-maker')
+  const first = await createFromPackage()
+  await wait('document.querySelector("main h1, main h2")', 'page heading')
+  await shot('02-builder-page')
+  const second = await createFromPackage()
+  assert.notEqual(first, second)
+  log('pages ' + first + ' ' + second)
 
-  const workoutId = await createPage('일기형', '운동', [['오늘의 기분', '운동 컨디션']])
-  await clickText('새 기록')
-  await wait('document.querySelector(".diary-title-input")', 'diary editor')
-  await wait('![...document.querySelectorAll("summary")].some(el => el.textContent.includes("페이지 설정"))', 'no in-page settings')
-  await wait('[...document.querySelectorAll("legend")].some(el => el.textContent.trim()==="운동 컨디션")', 'renamed mood')
-  await setInput('.diary-title-input', '스쿼트')
-  await setInput('.diary-body-input', '하체')
-  await wait(titlesOf('운동') + '.includes("스쿼트")', 'workout record')
+  // 2. Each page has its own collection; a record added on one page does not appear on the other.
+  const collections = await evaluate(lib(`[${q(first)}, ${q(second)}].map(id => lib.customPages.find(p => p.id === id).blocks.find(b => b.type === "collection").props.collectionId)`))
+  assert.notEqual(collections[0], collections[1], 'pages share no collection')
+  assert.ok(await evaluate(lib(`${q(collections)}.every(id => lib.recordTypes.some(t => t.id === id))`)), 'both collections exist')
+  await navigate(base + '/pages/' + first)
+  await wait('document.body.innerText.includes("세트")', 'first page')
+  await clickText('추가')
+  await wait('document.querySelector("main form.mt-4 input")', 'record form')
+  await setInput('main form.mt-4 input', '런지 테스트')
+  await evaluate('document.querySelector("main form.mt-4").requestSubmit()')
+  await wait(lib(`lib.records.some(r => r.typeId === ${q(collections[0])} && r.title === "런지 테스트")`), 'record saved in first page')
+  assert.equal(await evaluate(lib(`lib.records.filter(r => r.typeId === ${q(collections[1])}).length`)), 0, 'second page stays empty')
+  await navigate(base + '/pages/' + second)
+  await wait('document.body.innerText.includes("세트")', 'second page')
+  assert.equal(await evaluate('document.querySelector("main").innerText.includes("런지 테스트")'), false, 'record not shown on second page')
+
+  // 3. Rename on desktop: the card's 편집 form, the sidebar and a reload agree.
   await navigate(base + '/custom')
-  await wait('document.querySelector("h1")?.textContent.includes("커스텀 템플릿")', 'custom hub settings')
-  await clickText('페이지 설정')
-  await setLabeled('제목', '운동 이름')
-  await navigate(base + '/pages/' + workoutId)
-  await wait('document.querySelector(".diary-title-input")?.getAttribute("aria-label")==="운동 이름"', 'title label updated')
-  await wait(titlesOf('운동') + '.includes("스쿼트")', 'record kept after rename')
-  await shot('02-diary-custom')
-
-  const tripId = await createPage('일기형', '여행', [])
-  await clickText('새 기록')
-  await wait('document.querySelector(".diary-title-input")', 'trip editor')
-  await setInput('.diary-title-input', '제주')
-  await setInput('.diary-body-input', '바다')
-  await wait(titlesOf('여행') + '.includes("제주")', 'trip record')
-
-  const movieId = await createPage('독서형', '영화', [['책 제목', '영화 제목'], ['저자', '감독'], ['독서 감상', '영화 감상']])
-  await clickText('기록 추가')
-  await wait('[...document.querySelectorAll("label")].some(el => el.textContent.includes("영화 제목"))', 'reading labels')
-  await setLabeled('영화 제목', '기생충')
-  await setLabeled('감독', '봉준호')
-  await evaluate('document.querySelector("form.reading-form button.btn-primary")?.click()')
-  await wait(titlesOf('영화') + '.includes("기생충")', 'movie record')
-  await shot('03-reading-custom')
-
-  const ideaId = await createPage('메모형', '아이디어', [])
-  await clickText('메모 작성')
-  await wait('document.querySelector(".memo-title")', 'memo editor')
-  await setInput('.memo-title', '새 프로젝트')
-  await evaluate('document.querySelector(".memo-editor button[type=submit]")?.click()')
-  await wait(titlesOf('아이디어') + '.includes("새 프로젝트")', 'memo record')
-  await shot('04-memo-custom')
-
-  const isolation = await evaluate(`(() => {
-    const lib = JSON.parse(localStorage.getItem(${q(library)}))
-    const titles = (name) => {
-      const page = lib.customPages.find((item) => item.name === name)
-      return lib.records.filter((item) => item.typeId === page.id).map((item) => item.title)
-    }
-    return {
-      pages: lib.customPages.map((page) => [page.name, page.template]),
-      workout: titles('운동'),
-      trip: titles('여행'),
-      movie: titles('영화'),
-      idea: titles('아이디어'),
-      mood: lib.customPages.find((page) => page.name === '운동').fieldLabels.mood,
-    }
-  })()`)
-  assert.deepEqual(isolation.pages, [['운동', 'diary'], ['여행', 'diary'], ['영화', 'reading'], ['아이디어', 'memo']])
-  assert.deepEqual(isolation.workout, ['스쿼트'])
-  assert.deepEqual(isolation.trip, ['제주'])
-  assert.deepEqual(isolation.movie, ['기생충'])
-  assert.deepEqual(isolation.idea, ['새 프로젝트'])
-  assert.equal(isolation.mood, '운동 컨디션')
-  log('isolation ' + JSON.stringify(isolation))
-
+  const firstCard = `[...document.querySelectorAll("main article")].find(a => a.querySelector('a[href="/pages/${first}"]'))`
+  await wait(firstCard, 'page card')
+  await evaluate(`[...${firstCard}.querySelectorAll("button")].find(b => b.textContent.trim() === "편집").click()`)
+  await wait('document.querySelector(\'input[aria-label="페이지 이름"]\')', 'rename form')
+  await setInput('input[aria-label="페이지 이름"]', '하체 루틴')
+  await evaluate('document.querySelector(\'input[aria-label="페이지 이름"]\').form.requestSubmit()')
+  await wait('document.getElementById("app-sidebar").innerText.includes("하체 루틴")', 'sidebar renamed')
   await navigate()
-  await wait('JSON.parse(localStorage.getItem(' + q(library) + ')).customPages.length===4', 'pages after reload')
-  await wait(titlesOf('운동') + '.includes("스쿼트") && ' + titlesOf('영화') + '.includes("기생충")', 'records after reload')
-  await wait('document.querySelector("h1")?.textContent.trim()==="아이디어"', 'reopened memo')
-  log('reload kept pages and records')
-  await shot('05-after-reload')
+  await wait(lib(`lib.customPages.find(p => p.id === ${q(first)}).name === "하체 루틴"`), 'rename kept after reload')
+  await wait(lib(`lib.records.some(r => r.title === "런지 테스트")`), 'record kept after reload')
+  await shot('03-renamed')
 
-  await navigate(base + '/diary')
-  await wait('document.querySelector(".diary-page")', 'builtin diary')
-  await wait('!JSON.parse(localStorage.getItem(' + q(library) + ')).diaries?.some(d => d.title==="스쿼트")', 'builtin diary isolated')
-  await navigate(base + '/reading')
-  await wait('document.querySelector(".reading-page")', 'builtin reading')
-  await navigate(base + '/memo')
-  await wait('[...document.querySelectorAll("button")].some(b => b.textContent.includes("메모 작성"))', 'builtin memo')
-  await navigate(base + '/schedule')
-  await wait('document.querySelector(\'input[aria-label="일정 또는 할 일"]\')', 'schedule')
-  log('builtin diary reading memo schedule ok')
-  await shot('06-schedule')
+  // 4. Built-in pages are untouched by custom pages.
+  for (const [route, selector] of [['/memo', '.memo-layout, .memo-phone'], ['/diary', '.diary-page'], ['/reading', '.reading-page'], ['/schedule', '[data-theme-slot=calendar], [data-schedule-mobile]']]) {
+    await navigate(base + route)
+    await wait(`document.querySelector(${q(selector)})`, 'builtin ' + route)
+  }
+  assert.equal(await evaluate(lib('lib.diaries?.length ?? 0')), 0, 'custom records did not leak into the built-in diary')
+  log('builtin memo diary reading schedule ok')
 
+  // 5. Phone: rows open the ⋯ sheet with 정보 수정, and the hub has no horizontal overflow.
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
   await navigate(base + '/custom')
-  await wait('document.querySelector("[data-tour=new-page]")', 'mobile hub')
-  await evaluate('document.querySelector("[data-tour=new-page]")?.click()')
-  await wait('[...document.querySelectorAll("button")].some(b => b.textContent.includes("메모형"))', 'mobile wizard')
-  await shot('07-mobile-wizard')
+  await wait('document.querySelector(\'[aria-label="하체 루틴 동작 더보기"]\')', 'phone row menu')
+  await evaluate('document.querySelector(\'[aria-label="하체 루틴 동작 더보기"]\').click()')
+  await wait('[...document.querySelectorAll("button")].some(b => b.textContent.includes("정보 수정"))', 'phone sheet')
+  await clickText('정보 수정')
+  await wait('document.querySelector(\'input[aria-label="페이지 이름"]\')', 'phone rename form')
+  await setInput('input[aria-label="페이지 이름"]', '하체 루틴 2')
+  await evaluate('document.querySelector(\'input[aria-label="페이지 이름"]\').form.requestSubmit()')
+  await wait(lib(`lib.customPages.find(p => p.id === ${q(first)}).name === "하체 루틴 2"`), 'phone rename saved')
+  const overflow = await evaluate('Math.max(document.scrollingElement.scrollWidth - document.documentElement.clientWidth, (document.querySelector("main")?.scrollWidth ?? 0) - (document.querySelector("main")?.clientWidth ?? 0))')
+  assert.ok(overflow <= 1, 'phone overflow ' + overflow)
+  await shot('04-phone-hub')
 
-  await finishOk({ workoutId, tripId, movieId, ideaId, isolation })
+  assert.equal(errors.length, 0, errors.join('\n'))
+  await finish(true, { first, second, collections })
+  log('PASS builder pages from package, collection isolation, desktop and phone rename, builtins untouched')
 } catch (error) {
   log('FAIL ' + (error instanceof Error ? error.message : String(error)))
   await finish(false, { error: error instanceof Error ? error.stack : String(error) }).catch(() => undefined)

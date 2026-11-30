@@ -175,8 +175,9 @@ try {
   await saved(`i.id === 'e1' && i.title === '아침 회의 (수정)' && i.categoryId === 'c2'`, 'edit saved')
   await wait(`document.querySelector('[data-timeline-id=e1]')?.textContent.includes('(수정)')`, 'edit shown')
 
-  // Short windows: the modal stays inside the viewport and scrolls.
-  for (const [width, height] of [[1024, 600], [800, 480]]) {
+  // Short windows: the modal stays inside the viewport and scrolls. Below 1024px the app uses the phone
+  // layout (PHONE_QUERY, tablets included since e508e50), so only desktop widths have this modal.
+  for (const [width, height] of [[1024, 600], [1024, 480]]) {
     await viewport(width, height)
     await click('[data-timeline-id=e2] .schedule-card-open')
     await wait(shown, 'modal ' + width)

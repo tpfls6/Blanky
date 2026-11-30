@@ -136,7 +136,8 @@ try {
 
   // Responsive bounds.
   await mkdir(resolve('.tmp/day-tasks'), { recursive: true })
-  for (const width of [390, 768, 1440]) {
+  // Desktop widths only: below 1024px the phone month home replaces this list (see mobile-layout-browser-test).
+  for (const width of [1024, 1440]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 700 }); await pause(200)
     assert.equal(await evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'), true, 'no page overflow ' + width)
     assert.ok(await evaluate('(()=>{const list=document.querySelector(".day-task-list").getBoundingClientRect();return [...document.querySelectorAll("[data-day-task]")].every(e=>{const r=e.getBoundingClientRect();return r.left>=list.left-1&&r.right<=list.right+1&&r.width>100})})()'), 'cards fit ' + width)

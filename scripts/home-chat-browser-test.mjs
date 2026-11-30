@@ -267,7 +267,7 @@ try {
   await wait(lastAssistant + '?.querySelector("[data-saved-row]")', 'diary row')
   const diaryId = await evaluate(lastAssistant + '.querySelector("[data-saved-row]").dataset.savedRow')
   await evaluate(lastAssistant + '.querySelector(".home-saved-view").click()')
-  await wait('location.pathname === "/diary" && document.querySelector(".diary-editor-open")', '보기 opens the diary editor')
+  await wait('location.pathname === "/diary" && document.querySelector(".diary-editor .diary-body-input")?.value.includes("날씨가 좋아서")', '보기 opens the diary editor')
   assert.ok(await evaluate(library + '.diaries.some(d=>d.id===' + q(diaryId) + ')'))
   await navigate(base + '/schedule?add=quick')
   await wait('document.querySelector("#home-entry")', 'back home after diary')
@@ -592,8 +592,10 @@ try {
   await pause(400) // let the 280ms slide-in settle before tapping by coordinates
   await tap('[...document.querySelectorAll("#home-chat-panel [data-saved-row][data-saved-state=saved]")].at(-1).querySelector(".home-saved-view")')
   await wait('location.pathname === "/memo" && document.querySelector(".memo-layout")', '보기 from the sheet')
-  // The closed phone folder menu is inert on purpose; nothing else may stay inert.
-  assert.equal(await evaluate('Boolean(document.querySelector("[inert]:not(.memo-phone-folders)"))'), false, 'nothing stays inert: ' + await evaluate('[...document.querySelectorAll("[inert]:not(.memo-phone-folders)")].map(e=>e.tagName+"."+e.className).join(";")'))
+  // The closed phone folder menu and closed overlays (dial, quick-add sheet, chat sheet) are inert on purpose;
+  // nothing visible may stay inert.
+  const stuck = `[...document.querySelectorAll('[inert]:not(.memo-phone-folders)')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' })`
+  assert.equal(await evaluate(stuck + '.length'), 0, 'nothing visible stays inert: ' + await evaluate(stuck + '.map(e=>e.tagName+"."+e.className).join(";")'))
   await evaluate('history.back()')
   await wait('location.pathname === "/schedule" && document.querySelector("#home-entry")', 'Back returns to the schedule screen')
   assert.equal(await evaluate(panelOpen), false, 'the sheet stays closed')
