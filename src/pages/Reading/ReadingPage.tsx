@@ -109,6 +109,7 @@ export function ReadingWorkspace({ userId, legacyBooks = noLegacyBooks, legacyLo
     const [searchingLibrary, setSearchingLibrary] = useState(false);
     const [openPanel, setOpenPanel] = useState<'navigation' | 'filters' | null>(null);
     const phone = useMediaQuery(PHONE_QUERY);
+    const desktopShelves = !phone && !repository && !bookId;
     const appHeader = phone && !repository && Boolean(matchPath(ROUTES.reading, location.pathname));
     const showFilters = Boolean(repository) && !bookId && !searchingLibrary && openPanel === 'filters';
     const navigationId = useId();
@@ -135,6 +136,7 @@ export function ReadingWorkspace({ userId, legacyBooks = noLegacyBooks, legacyLo
         setFilter(id);
         if (id === 'all' || text.statuses().some(([statusId]) => statusId === id)) setStatus('all');
         setOpenPanel(null);
+        if (desktopShelves && searchingLibrary) closeLibrarySearch();
         navigationButton.current?.focus();
     };
     // A book that goes to the trash can come back, so its delete says so; shelves and other deletes keep the old text.
@@ -189,7 +191,7 @@ export function ReadingWorkspace({ userId, legacyBooks = noLegacyBooks, legacyLo
     }, busy);
     const addBook = async (book: BookMetadata, status: ReadingStatus, shelves: string[]) => { const ok = await act(async () => { const id = await repo.addBook(book, status, shelves); if (id && status === 'reading') { const saved = await repo.getUserBook(id); if (saved.reading_status === 'reading' && !saved.started_at) await repo.updateBook(id, { started_at: todayISO() }); } }); return !!ok; };
     const draggingBook = drag.active?.kind === 'book';
-    const showNavigation = !bookId && !searchingLibrary && (openPanel === 'navigation' || draggingBook);
+    const showNavigation = !desktopShelves && !bookId && !searchingLibrary && (openPanel === 'navigation' || draggingBook);
     const closeNavigation = () => {
         setOpenPanel(null);
         navigationButton.current?.focus({ preventScroll: true });
@@ -207,7 +209,17 @@ export function ReadingWorkspace({ userId, legacyBooks = noLegacyBooks, legacyLo
         : matchesFilter(b) && (status === 'all' || b.reading_status === status) && matchesCategory(b, activeCategory));
     const canDragBooks = filter === 'all' && !searchingLibrary && data.shelves.length > 0;
     const current = data.books.find(b => b.id === bookId);
-    return <ReadingErrorContext.Provider value={error}><div className="reading-page" data-theme-slot="reading-page" data-app-bar={appHeader || undefined}
+    const shelves = <nav id={desktopShelves ? undefined : navigationId}
+        className={desktopShelves ? 'reading-sidebar' : 'reading-folders reading-folders-disclosure'}
+        data-tour={desktopShelves ? 'reading-folders' : undefined}
+        data-open={showNavigation || undefined} inert={!desktopShelves && !showNavigation} data-theme-slot="reading-sidebar" aria-label={text.say('shelvesLabel')}>
+ <div className="reading-status-filters" role="group" aria-label={text.say('filterLabel', { name: text.word('status') })}>{[['all', allLabel] as const, ...readingStatuses].map(([id, label]) => <button key={id} aria-pressed={filter === id} className={filter === id ? 'reading-nav selected' : 'reading-nav'} onClick={() => chooseFilter(id)}>{label}<span>{text.number(id === 'all' ? data.books.length : data.books.filter(b => b.reading_status === id).length)}</span></button>)}</div>
+ <div className="reading-shelf-heading">{repository ? text.say('myShelves') : text.cap(text.shelf)}<button className="btn btn-ghost" onClick={() => setShelfEditor('new')} aria-label={text.say('newShelf')}>+</button></div>
+ {data.shelves.map((s, index) => <div className={'reading-shelf' + (drag.target===s.id?' reading-drop-target':'') + (drag.active?.id===s.id?' reading-dragging':'')} data-theme-slot="reading-shelf" data-reading-shelf-id={s.id} key={s.id}>
+ <button type="button" className="reading-drag-handle" disabled={busy} aria-label={text.say('reorderShelf',{name:s.name})} title={text.say('reorderHint')} onPointerDown={e=>drag.start(e,{kind:'shelf',id:s.id,label:s.name})} onClick={drag.click} onKeyDown={e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const next=index+(e.key==='ArrowUp'?-1:1);if(data.shelves[next])reorder(moveShelf(data.shelves,s.id,data.shelves[next].id).map(s=>s.id))}}}><GripVertical size={14} aria-hidden="true"/></button>
+ <button aria-pressed={filter === s.id} className={filter === s.id ? 'reading-nav selected' : 'reading-nav'} onClick={() => chooseFilter(s.id)}><span style={{color:shelfColor(s.color)}}><ReadingIcon value={s.icon}/></span>{s.name}<span>{text.number(data.memberships.filter(m => m.shelf_id === s.id).length)}</span></button><button className="reading-edit" aria-label={text.say('editShelfNamed', { name: s.name })} onClick={() => setShelfEditor(s)}>⋯</button></div>)}
+ </nav>;
+    return <ReadingErrorContext.Provider value={error}><div className="reading-page" data-theme-slot="reading-page" data-app-bar={appHeader || undefined} data-desktop-shelves={desktopShelves || undefined}
         onKeyDown={event => {
             if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || search || shelfEditor || confirm || bookId) return;
             if (searchingLibrary) closeLibrarySearch();
@@ -216,9 +228,12 @@ export function ReadingWorkspace({ userId, legacyBooks = noLegacyBooks, legacyLo
                 (showNavigation ? navigationButton : filtersButton).current?.focus();
             }
         }}>
+ <div className={desktopShelves ? 'reading-desktop-layout' : undefined}>
+ {desktopShelves ? shelves : null}
+ <div className={desktopShelves ? 'reading-desktop-main' : undefined}>
  {bookId ? null : <div className="reading-top" data-dragging={draggingBook || undefined}>
- <div className="reading-folders-dim" data-open={showNavigation || undefined} aria-hidden="true" onClick={closeNavigation}/>
- {!heading || searchingLibrary ? <h1 className="sr-only">{heading ?? t('reading.title')}</h1> : null}
+ {!desktopShelves ? <div className="reading-folders-dim" data-open={showNavigation || undefined} aria-hidden="true" onClick={closeNavigation}/> : null}
+ {(!desktopShelves && !heading) || searchingLibrary ? <h1 className="sr-only">{heading ?? t('reading.title')}</h1> : null}
  <header data-theme-slot="page-header" className={appHeader ? 'reading-heading mobile-tab-header' : 'reading-heading'}>
  {searchingLibrary ? <div className="reading-library-search" role="search">
  <button type="button" className="reading-header-icon" aria-label={t('close')} onClick={closeLibrarySearch}><ArrowLeft size={22} aria-hidden="true"/></button>
@@ -227,23 +242,17 @@ export function ReadingWorkspace({ userId, legacyBooks = noLegacyBooks, legacyLo
  </div> : <>
  {appHeader ? <MobileMoreLink/> : null}
  {heading ? <div className="reading-custom-heading"><h1>{heading}</h1><p className="reading-muted">{text.word('tagline')}</p></div> : null}
- <button ref={navigationButton} type="button" data-tour="reading-folders" className={appHeader ? 'reading-heading-title mobile-tab-title' : 'reading-heading-title'} aria-expanded={showNavigation} aria-controls={navigationId} onClick={() => setOpenPanel(showNavigation ? null : 'navigation')}>
+ {desktopShelves ? <h1 className="reading-desktop-title">{t('reading.title')}</h1> : <button ref={navigationButton} type="button" data-tour="reading-folders" className={appHeader ? 'reading-heading-title mobile-tab-title' : 'reading-heading-title'} aria-expanded={showNavigation} aria-controls={navigationId} onClick={() => setOpenPanel(showNavigation ? null : 'navigation')}>
    {selected ? <ReadingIcon value={selected.icon}/> : null}<span>{filterLabel}</span>
    <small>{text.number(data.books.filter(matchesFilter).length)}</small><ChevronDown size={18} aria-hidden="true"/>
- </button>
+ </button>}
  {repository ? <button ref={filtersButton} type="button" className="reading-header-icon reading-filter-button" data-filtered={status !== 'all' || activeCategory !== 'all' || undefined} aria-expanded={showFilters} aria-controls={filtersId} aria-label={text.say('filters')} onClick={() => setOpenPanel(showFilters ? null : 'filters')}><SlidersHorizontal size={18} strokeWidth={1.7} aria-hidden="true"/></button> : null}
  <button ref={searchButton} data-tour="reading-search" type="button" className="reading-header-icon mcal-ib" aria-label={text.say('searchLibrary')} onClick={() => { setOpenPanel(null); setSearchingLibrary(true); }}><Search size={22} strokeWidth={1.8} aria-hidden="true"/></button>
  {appHeader && isSupabaseConfigured ? <NotificationBell align="right"/> : null}
  {!appHeader ? <button data-tour="add-book" className="btn btn-ghost reading-header-add" onClick={() => setSearch(true)}>+ {text.say('addSearch')}</button> : null}
  </>}
  </header>
- <nav id={navigationId} className="reading-folders reading-folders-disclosure" data-open={showNavigation || undefined} inert={!showNavigation} data-theme-slot="reading-sidebar" aria-label={text.say('shelvesLabel')}>
- <div className="reading-status-filters" role="group" aria-label={text.say('filterLabel', { name: text.word('status') })}>{[['all', allLabel] as const, ...readingStatuses].map(([id, label]) => <button key={id} aria-pressed={filter === id} className={filter === id ? 'reading-nav selected' : 'reading-nav'} onClick={() => chooseFilter(id)}>{label}<span>{text.number(id === 'all' ? data.books.length : data.books.filter(b => b.reading_status === id).length)}</span></button>)}</div>
- <div className="reading-shelf-heading">{repository ? text.say('myShelves') : text.cap(text.shelf)}<button className="btn btn-ghost" onClick={() => setShelfEditor('new')} aria-label={text.say('newShelf')}>+</button></div>
- {data.shelves.map((s, index) => <div className={'reading-shelf' + (drag.target===s.id?' reading-drop-target':'') + (drag.active?.id===s.id?' reading-dragging':'')} data-theme-slot="reading-shelf" data-reading-shelf-id={s.id} key={s.id}>
- <button type="button" className="reading-drag-handle" disabled={busy} aria-label={text.say('reorderShelf',{name:s.name})} title={text.say('reorderHint')} onPointerDown={e=>drag.start(e,{kind:'shelf',id:s.id,label:s.name})} onClick={drag.click} onKeyDown={e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const next=index+(e.key==='ArrowUp'?-1:1);if(data.shelves[next])reorder(moveShelf(data.shelves,s.id,data.shelves[next].id).map(s=>s.id))}}}><GripVertical size={14} aria-hidden="true"/></button>
- <button aria-pressed={filter === s.id} className={filter === s.id ? 'reading-nav selected' : 'reading-nav'} onClick={() => chooseFilter(s.id)}><span style={{color:shelfColor(s.color)}}><ReadingIcon value={s.icon}/></span>{s.name}<span>{text.number(data.memberships.filter(m => m.shelf_id === s.id).length)}</span></button><button className="reading-edit" aria-label={text.say('editShelfNamed', { name: s.name })} onClick={() => setShelfEditor(s)}>⋯</button></div>)}
- </nav>
+ {!desktopShelves ? shelves : null}
  </div>}
  {repository ? <div id={filtersId} hidden={!showFilters} className="reading-library-filters">
  <select className="field" aria-label={text.say('filterLabel', { name: text.word('status') })} value={status} onChange={e => setStatus(e.target.value)}><option value="all">{text.say('allStatuses')}</option>{readingStatuses.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
@@ -267,6 +276,8 @@ export function ReadingWorkspace({ userId, legacyBooks = noLegacyBooks, legacyLo
  </>}
  </section>}
  {!isSupabaseConfigured && !loading && !bookId && !searchingLibrary ? <p className="reading-muted reading-local-mode">{text.say('localMode')}</p> : null}
+ </div>
+ </div>
  {search ? (phone ? <PhoneAddSheet text={text} repo={repo} data={data} defaultShelf={selected?.id} busy={busy} close={() => setSearch(false)} add={addBook} createShelf={createShelf}/> : <SearchModal text={text} repo={repo} data={data} defaultShelf={selected?.id} busy={busy} close={() => setSearch(false)} add={addBook}/>) : null}
  {shelfEditor ? <ShelfModal text={text} shelf={shelfEditor === 'new' ? null : shelfEditor} order={data.shelves.length} busy={busy} close={() => setShelfEditor(null)} save={async (input) => { if (await act(() => shelfEditor === 'new' ? repo.createShelf(input) : repo.updateShelf(shelfEditor.id, input)))
         setShelfEditor(null); }} remove={shelfEditor === 'new' ? undefined : () => { const id = shelfEditor.id; setShelfEditor(null); setConfirmBody('confirmDeleteBody'); setConfirm(() => async () => { await repo.deleteShelf(id); setFilter('all'); }); }}/> : null}

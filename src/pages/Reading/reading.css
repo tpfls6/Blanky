@@ -1,4 +1,10 @@
 .reading-page { max-width: 760px; margin: auto; color: var(--fg); background: var(--blanky-reading-page-background, transparent); }
+.reading-page[data-desktop-shelves] { max-width:1180px; }
+.reading-desktop-layout { display:grid; grid-template-columns:210px minmax(0,1fr); min-height:440px; border:1px solid var(--line); border-radius:var(--radius); background:var(--blanky-reading-workspace-background,var(--surface)); }
+.reading-desktop-layout > .reading-sidebar { min-width:0; padding:16px; border-inline-end:1px solid var(--line); border-start-start-radius:inherit; border-end-start-radius:inherit; background:var(--blanky-reading-sidebar-background,transparent); }
+.reading-desktop-main { min-width:0; padding:0 20px 20px; }
+.reading-desktop-main .reading-heading { background:var(--blanky-reading-workspace-background,var(--surface)); }
+.reading-desktop-title { margin-inline-end:auto; font-size:22px; font-weight:600; }
 .reading-top { position:sticky; top:0; z-index:26; }
 .reading-heading,.reading-modal header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:24px; }
 .reading-heading { position:relative; min-height:56px; gap:4px; margin-bottom:0; border-bottom:1px solid var(--line); background:var(--bg); }

@@ -145,17 +145,17 @@ try {
   assert.equal(await examples(), 0); assert.equal((await stored()).memos.length, 1)
   checks.push('Memo guide complete; example starts a memo and hides')
 
-  // 6. Reading: the guide points to the compact header, and the shelf menu opens the real action.
+  // 6. Reading: the guide points to the desktop sidebar, and its shelf button opens the real action.
   await navigate(base + '/reading')
   await wait('Boolean(document.querySelector("[data-page-tour]") && document.querySelector("[data-tour=reading-folders]"))', 'reading guide')
   assert.equal(await examples(), 0, 'the reading list has no example cards')
   await screenshot('desktop-reading-guide')
   await tourButton('건너뛰기'); await settle()
-  await click('[data-tour=reading-folders]')
+  assert.equal(await evaluate('Boolean(document.querySelector(".reading-sidebar[data-tour=reading-folders] .reading-nav")) && !document.querySelector(".reading-folders-disclosure")'), true, 'desktop shelves are always visible')
   await click('.reading-shelf-heading button')
   await wait('document.querySelector(".reading-modal h2")?.textContent === "새 책장"', 'new shelf dialog')
   assert.equal(JSON.parse(await evaluate('localStorage.getItem("blanky.reading.v1.' + owner + '") || "{\\"shelves\\":[]}"')).shelves.length, 0)
-  checks.push('Reading shows a guide and opens the shelf dialog from the header menu')
+  checks.push('Reading shows a guide and opens the shelf dialog from the desktop sidebar')
 
   // 7. Store, custom and settings guides. 내 테마 (/custom?tab=themes) names its tab: the customization guide,
   //    which walks every tab and ends on 레이아웃, waits for a visit without one instead of moving the user.
