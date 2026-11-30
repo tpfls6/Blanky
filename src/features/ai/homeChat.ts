@@ -34,6 +34,8 @@ export type ChatMessage = {
   records?: CaptureRef[]
   /** Ids removed with this message's 삭제 buttons; their rows read 삭제됨. */
   deleted?: string[]
+  /** Analysis failed or AI is unavailable: the words the user may keep as a memo with 메모로 저장. Nothing is saved without that tap. */
+  memoFallback?: string
 }
 
 const LIMIT = 200

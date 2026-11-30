@@ -16,6 +16,8 @@
   "changedEvent": "Updated the event {{title}}.",
   "changedTask": "Updated the task {{title}}.",
   "saveFailed": "Could not save. Please try again.",
+  "saveAsMemo": "Save as memo",
+  "memoFallbackHint": "Your words are still in the box. Tap Save as memo to keep them as a memo.",
   "toastSaved": "Saved.",
   "toastSavedCount": "{{count}} saved.",
   "toastSavedReview": "{{count}} saved. Some need your review.",

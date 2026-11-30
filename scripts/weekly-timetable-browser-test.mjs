@@ -186,14 +186,25 @@ try {
   assert.equal(await evaluate('document.querySelector("[data-analysis-item] select").value'), 'task')
   await reset('2026-10-15T10:00:00+09:00', HOME)
   await submit('내일 오후 3시 회의하고 5시 운동')
-  await wait('JSON.parse(localStorage.getItem(' + q(library) + ')).memos?.some(row=>row.body==="내일 오후 3시 회의하고 5시 운동")', 'compound sentence keeps offline memo fallback')
+  // Offline the compound sentence is not filed on a guess: the words stay and 메모로 저장 is offered.
+  await wait('!!document.querySelector("[data-memo-fallback]")', 'compound sentence offers memo fallback')
+  assert.equal(await evaluate('document.querySelector("#home-entry").value'), '내일 오후 3시 회의하고 5시 운동')
+  assert.equal(await evaluate('(JSON.parse(localStorage.getItem(' + q(library) + ')).memos ?? []).length'), 0)
+  await click('[data-memo-fallback]')
+  await wait('JSON.parse(localStorage.getItem(' + q(library) + ')).memos?.some(row=>row.body==="내일 오후 3시 회의하고 5시 운동")', 'compound sentence kept as memo after confirmation')
   assert.equal(await evaluate(items + '.length'), 0)
   console.log('PASS 6: single event, range, mixed dated clauses, deadline task, compound sentence fallback')
 
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
-  await reset('2026-10-15T10:00:00+09:00')
+  // Phones type in the quick-add sheet (no desktop composer below 1024px): the estimates open from the chat review.
+  await reset('2026-10-15T10:00:00+09:00', HOME)
   await submit(input)
-  await wait('document.querySelectorAll("[data-analysis-item]").length===3', 'mobile previews')
+  await wait('[...document.querySelectorAll("#home-chat-panel [data-chat-message]")].at(-1)?.dataset.chatStatus==="review"', 'mobile partial save')
+  // On phones the chat history is its own sheet: open it to reach 확인 후 저장.
+  if (!(await evaluate('document.querySelector("#home-chat-panel")?.dataset.state === "open"'))) await click('.home-history')
+  await wait('[...document.querySelectorAll("button")].some(b => b.textContent.trim() === "확인 후 저장" && b.getClientRects().length)', 'mobile review button')
+  await button('확인 후 저장')
+  await wait('document.querySelectorAll("[data-analysis-item]").length===2', 'mobile previews')
   assert.ok(await evaluate('document.querySelector("[role=dialog]").getBoundingClientRect().width<=390'))
   await mkdir(resolve('.tmp/ai-tests'), { recursive: true })
   await writeFile(resolve('.tmp/ai-tests/weekly-timetable.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'))

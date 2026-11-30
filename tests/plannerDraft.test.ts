@@ -73,3 +73,33 @@ test('repeated close requests serialize once; a new preview waits behind clear',
 test('close racing another device refreshes its revision without deleting its changes',async()=>{
  const t=transport(),draft=await fixture();t.external(draft);const c=new PlannerDraftSync(t,()=>{},10000);await c.start();c.acceptRemote();const remote=structuredClone(draft);remote.edits[0].title='protected remote';t.external(remote);await c.clear();assert.equal(c.state.conflict,true);assert.equal(c.state.remote?.revision,2);assert.equal(t.read().draft?.edits[0].title,'protected remote');c.acceptRemote();await c.clear();assert.equal(t.read().draft,null);c.dispose()
 })
+
+test('a load that started before this device saved is not reported as another device changing the draft',async()=>{
+ const draft=await fixture(),t=transport();t.external(draft)
+ let releaseLoad:()=>void=()=>{};let slow=false
+ const c=new PlannerDraftSync({...t,load:async()=>{const state=t.read();if(slow)await new Promise<void>(resolve=>{releaseLoad=resolve});return state}},()=>{},10000)
+ await c.start();c.acceptRemote()
+ // A background refresh (20 s timer, focus) reads the server while this device is applying a block.
+ slow=true;const refreshing=c.refresh();slow=false
+ const applied=structuredClone(draft);applied.saved=[applied.edits[0].id];c.queue(applied);await c.flush()
+ releaseLoad();await refreshing
+ assert.equal(c.state.conflict,false);assert.doesNotMatch(c.state.message,/변경되었어요/)
+ // A real change from another device after that is still reported.
+ const other=structuredClone(applied);other.edits[0].title='other device';t.external(other);await c.refresh()
+ assert.equal(c.state.conflict,true)
+ c.dispose()
+})
+
+test('server-derived saved status at the same revision is not reported as another device changing the draft',async()=>{
+ const draft=await fixture(),t=transport();t.external(draft)
+ let derived:PlannerDraft|null=null
+ const c=new PlannerDraftSync({...t,load:async()=>{const state=t.read();return derived?{...state,draft:derived}:state}},()=>{},10000)
+ await c.start();c.acceptRemote()
+ // The server fills saved from the schedules approval created; nobody else wrote, so the revision is unchanged.
+ derived=structuredClone(draft);derived.saved=[draft.edits[0].id]
+ const local=structuredClone(draft);local.edits[0].title='still editing';c.queue(local)
+ await c.refresh()
+ assert.equal(c.state.conflict,false);assert.doesNotMatch(c.state.message,/변경되었어요/)
+ assert.deepEqual(c.state.remote?.draft?.saved,[draft.edits[0].id])
+ c.dispose()
+})
