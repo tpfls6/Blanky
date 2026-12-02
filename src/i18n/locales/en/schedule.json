@@ -22,6 +22,9 @@
     "tasksBadge": "Tasks, {{count}} overdue or due today",
     "search": "Search",
     "back": "Back",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "summary": "Summary",
     "dow": {
       "0": "Sun",
       "1": "Mon",

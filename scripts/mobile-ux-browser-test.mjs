@@ -1045,9 +1045,47 @@ try {
   await scenario('desktop-unchanged', async () => {
     await navigate(base + '/schedule')
     await pause(1000)
-    const schedule = await evaluate('({ phone: Boolean(document.querySelector("[data-schedule-mobile]")), calendar: Boolean(document.querySelector("[data-theme-slot=calendar]")), timeline: Boolean(document.querySelector(".schedule-timeline-scroll")), nav: getComputedStyle(document.querySelector(".mobile-nav")).display })')
+    // Desktop schedule: the phone month grid and day panel side by side, with the AI input above.
+    const schedule = await evaluate('(() => { const g = document.querySelector("[data-schedule-wide] .mcal-grid")?.getBoundingClientRect(); const p = document.querySelector("[data-schedule-wide] .mcal-sheet")?.getBoundingClientRect(); return { phone: Boolean(document.querySelector("[data-schedule-mobile]")), wide: Boolean(g && p && p.left >= g.right), input: Boolean(document.querySelector("#schedule-entry")), handle: g ? getComputedStyle(document.querySelector(".mcal-handle")).display : null, menu: Boolean(document.querySelector("[data-schedule-wide] [data-mobile-tab=more]")), nav: getComputedStyle(document.querySelector(".mobile-nav")).display } })()')
     await shot('desktop-schedule')
-    if (schedule.phone || !schedule.calendar || !schedule.timeline || schedule.nav !== 'none') return 'schedule ' + JSON.stringify(schedule)
+    if (schedule.phone || !schedule.wide || !schedule.input || schedule.handle !== 'none' || schedule.menu || schedule.nav !== 'none') return 'schedule ' + JSON.stringify(schedule)
+    const month = () => evaluate('document.querySelector(".mcal-ym span").textContent')
+    const before = await month()
+    await evaluate('document.querySelector("[data-month-step=next]").click()')
+    await pause(300)
+    if ((await month()) === before) return 'next month button did not move the month'
+    await evaluate('document.querySelector("[data-go-today]").click()')
+    await pause(300)
+    if ((await month()) !== before) return 'today button did not return'
+    // Arrow keys move the selected day and keep focus on it; Enter moves focus into the day panel.
+    const todayIso = await evaluate('new Date().toLocaleDateString("en-CA")')
+    await evaluate(`document.querySelector('[data-calendar-cell="${todayIso}"]').focus()`)
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 })
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 })
+    await pause(300)
+    const moved = await evaluate('({ pressed: document.querySelector(".mcal-cell[aria-pressed=true]")?.dataset.calendarCell, focused: document.activeElement?.dataset?.calendarCell })')
+    const next = await evaluate(`(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toLocaleDateString("en-CA") })()`)
+    if (moved.pressed !== next || moved.focused !== next) return 'arrow key ' + JSON.stringify(moved)
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+    await pause(300)
+    if (!(await evaluate('document.activeElement?.matches(".mcal-sheet")'))) return 'Enter did not focus the day panel'
+    await evaluate('document.querySelector("[data-go-today]").click()')
+    await pause(200)
+    // The panel keeps the desktop timeline (drag and resize), task folders and category summary.
+    for (const [view, selector] of [['timeline', '.schedule-timeline-scroll'], ['tasks', '.mcal-panel-view [data-task-row], .mcal-panel-view [role=group][aria-label]'], ['summary', '.mcal-panel-view[data-panel=summary] li']]) {
+      await evaluate(`document.querySelector('[data-panel-view=${view}]').click()`)
+      await pause(300)
+      if (!(await evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`))) return 'panel view missing: ' + view
+      await shot('desktop-schedule-' + view)
+    }
+    await evaluate('document.querySelector("[data-panel-view=list]").click()')
+    await setViewport(1024, 768, false)
+    await pause(400)
+    const narrow = await evaluate('(() => { const g = document.querySelector("[data-schedule-wide] .mcal-grid")?.getBoundingClientRect(); const p = document.querySelector("[data-schedule-wide] .mcal-sheet")?.getBoundingClientRect(); return { wide: Boolean(g && p && p.left >= g.right && p.right <= innerWidth), overflow: ' + overflow + ' } })()')
+    await shot('desktop-schedule-1024')
+    await setViewport(1440, 1000, false)
+    if (!narrow.wide || narrow.overflow > 1) return 'schedule 1024 ' + JSON.stringify(narrow)
     await navigate(base + '/reading')
     await pause(900)
     const reading = await evaluate(`(() => { const b = [...document.querySelectorAll('.reading-status-filters .reading-nav')]; const r = b.map((x) => x.getBoundingClientRect()); return { display: getComputedStyle(document.querySelector('.reading-status-filters')).display, stacked: r.every((x, i) => i === 0 || x.top > r[i - 1].top), wide: r.every((x) => x.width > 150) } })()`)

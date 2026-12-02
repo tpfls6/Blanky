@@ -102,6 +102,8 @@ export function DailyBoard({ editing = false }: { editing?: boolean }) {
   const [analysisError, setAnalysisError] = useState('')
   const review = useSaveAndClose()
   const phone = useMediaQuery(PHONE_QUERY)
+  /** Phones and tablets get the calendar-app home; desktops get the same design in two columns. */
+  const layout: 'phone' | 'wide' = phone ? 'phone' : 'wide'
   const navigate = useNavigate()
   const location = useLocation()
   // On phones the editor is its own page with a history entry, so the system back gesture leaves it like any page.
@@ -216,6 +218,7 @@ export function DailyBoard({ editing = false }: { editing?: boolean }) {
     return { ...next, startTime: clock(hour), endTime: hour < 23 ? clock(hour + 1) : '23:59' }
   }
   const openQuickAdd = useOpenQuickAdd()
+  const addManual = () => { setAnalysis(null); startDraft(newDraft()) }
 
   // The editor closes only after the server confirms the save; a failure keeps the draft open.
   const saveReview = () => {
@@ -334,7 +337,7 @@ export function DailyBoard({ editing = false }: { editing?: boolean }) {
               className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-neutral-300"
             />
             <span className="hidden shrink-0 text-xs text-neutral-400 md:inline">자동 분류</span>
-            <button type="button" className="btn btn-ghost shrink-0" disabled={review.busy} onClick={() => { setAnalysis(null); startDraft(draftFromParsed({type:'event',source:'rule',confidence:1,draft:{title:'',date:selected,startTime:null,endTime:null,dueDate:null,endDate:null,categoryId:null}},'',selected,library.categories)) }}><Plus className="size-5 md:hidden" aria-hidden="true" /><span className="sr-only md:not-sr-only">직접 추가</span></button>
+            <button type="button" className="btn btn-ghost shrink-0" disabled={review.busy} onClick={addManual}><Plus className="size-5 md:hidden" aria-hidden="true" /><span className="sr-only md:not-sr-only">직접 추가</span></button>
             <button data-theme-slot="button-primary" type="submit" className="btn btn-primary shrink-0 px-3" disabled={busy || !text.trim()}>
               <ArrowUp className="size-5 md:hidden" aria-hidden="true" /><span className="sr-only md:not-sr-only">{busy ? '분류' : '전송'}</span>
             </button>
@@ -462,8 +465,24 @@ export function DailyBoard({ editing = false }: { editing?: boolean }) {
   }
 
   // Phones: a calendar-app home (month grid, day sheet, add dial); layout blocks follow the day list.
-  if (phone && !editing) {
-    const shown = blocks.filter((block) => !block.hidden)
+  // Desktops: the same home in two columns (month grid | day panel) under the AI input; the panel also offers the
+  // timeline (drag and resize), task folders and category summary. Block layout editing stays in Custom > layout.
+  const shown = blocks.filter((block) => !block.hidden)
+  const blockOf = (type: PageBlock['type']): PageBlock => blocks.find((block) => block.type === type) ?? { id: type, type, span: 1, hidden: false, text: '' } as PageBlock
+  if (layout === 'wide' && !editing) {
+    const notes = shown.filter((block) => isLayoutBlock(block.type))
+    return (
+      <>
+        <div className="mx-auto w-full max-w-[1440px] flex-none px-6 pt-5">{renderBlock(blockOf('quick-input'))}</div>
+        <MobileCalendarHome wide items={items} categories={library.categories} selected={selected} today={today} weekStartsOn={library.settings.weekStartsOn}
+          extra={notes.length ? notes.map((block) => <div key={block.id} className="min-w-0"><LayoutBlock block={block} /></div>) : undefined}
+          panels={{ timeline: renderBlock(blockOf('timeline')), tasks: renderBlock(blockOf('task-list')), summary: renderBlock(blockOf('category-summary')) }}
+          onSelect={setSelected} onOpen={open} onNew={(hour) => startDraft(newDraft(hour ?? 9))} />
+        {sheet}
+      </>
+    )
+  }
+  if (layout === 'phone' && !editing) {
     const below = shown.filter((block) => isLayoutBlock(block.type) || block.type === 'category-summary')
     const extra = (
       <>

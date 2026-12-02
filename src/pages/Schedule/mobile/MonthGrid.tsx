@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties, type KeyboardEvent } from 'react'
+import { useMemo, type CSSProperties, type DragEvent, type KeyboardEvent } from 'react'
 import { colorOf, isMultiDay, visibleItems, weekRows, type Cell, type HolidayMap, type Row } from '../../../components/schedule/calendarRows.ts'
 import { useI18n } from '../../../i18n/useI18n.ts'
 import { parseISODate } from '../../../utils/date.ts'
@@ -12,14 +12,14 @@ const ENTRY_PITCH = 16
 const HOLIDAY_PITCH = 13
 
 /** Entry rows a cell of `rowHeight` px holds; past this, the last row becomes "+N". */
-const cellCapacity = (rowHeight: number) => Math.max(2, Math.min(6, Math.floor((rowHeight - CELL_TOP + 2) / ENTRY_PITCH)))
+const cellCapacity = (rowHeight: number, pitch = ENTRY_PITCH) => Math.max(2, Math.min(6, Math.floor((rowHeight - CELL_TOP + 2) / pitch)))
 
 /**
  * Phone month grid: the month's four to six week rows filling the screen. Full mode shows event bars (multi-day bars
  * joined across the week) and task lines; with the day sheet open the CSS swaps them for dots,
  * and at the full snap the sheet covers the grid.
  */
-export function MonthGrid({ cells, items, categories, holidays, selected, today, slide, rowHeight, onPick }: {
+export function MonthGrid({ cells, items, categories, holidays, selected, today, slide, rowHeight, entryPitch = ENTRY_PITCH, onPick, onDropItem }: {
   cells: Cell[]
   items: WorkItem[]
   categories: WorkspaceCategory[]
@@ -29,7 +29,11 @@ export function MonthGrid({ cells, items, categories, holidays, selected, today,
   slide: 'left' | 'right' | null
   /** Height of one week row with the day sheet closed, where entries show. */
   rowHeight: number
+  /** Entry row pitch; the wide layout uses taller entries. */
+  entryPitch?: number
   onPick: (iso: string) => void
+  /** Wide layout: an item dragged from a list (its id as text/plain) dropped on a day. */
+  onDropItem?: (iso: string, id: string) => void
 }) {
   const { t } = useI18n()
   // Events before tasks, so a busy day's bars show first and its tasks fold into +N.
@@ -42,19 +46,30 @@ export function MonthGrid({ cells, items, categories, holidays, selected, today,
     return rows
   }, [cells, byDay])
 
-  const visibleRows = cellCapacity(rowHeight)
+  const visibleRows = cellCapacity(rowHeight, entryPitch)
   const weeks = Array.from({ length: cells.length / 7 }, (_, index) => cells.slice(index * 7, index * 7 + 7))
   const onKey = (event: KeyboardEvent, iso: string) => {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
     onPick(iso)
   }
+  const onDragOver = (event: DragEvent) => {
+    if (!event.dataTransfer.types.includes('text/plain')) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+  }
+  const onDrop = (event: DragEvent, iso: string) => {
+    const id = event.dataTransfer.getData('text/plain')
+    if (!id || !onDropItem) return
+    event.preventDefault()
+    onDropItem(iso, id)
+  }
 
   return (
     <div className="mcal-grid" data-theme-slot="calendar" data-slide={slide ?? undefined} role="group" aria-label={t('schedule.mobile.monthGrid')}>
       {weeks.map((week) => {
         const weekHasHoliday = week.some((cell) => holidays.has(cell.iso))
-        const capacity = weekHasHoliday ? cellCapacity(rowHeight - HOLIDAY_PITCH) : visibleRows
+        const capacity = weekHasHoliday ? cellCapacity(rowHeight - HOLIDAY_PITCH, entryPitch) : visibleRows
         return (
         <div key={week[0].iso} className="mcal-row">
           {week.map((cell) => {
@@ -81,7 +96,8 @@ export function MonthGrid({ cells, items, categories, holidays, selected, today,
               <div key={cell.iso} role="button" className="mcal-cell" data-calendar-cell={cell.iso} data-other={cell.inMonth ? undefined : ''}
                 tabIndex={0} aria-label={label} aria-pressed={cell.iso === selected} aria-current={cell.iso === today ? 'date' : undefined}
                 title={dayHolidays?.map((holiday) => holiday.name).join(', ')}
-                onClick={() => onPick(cell.iso)} onKeyDown={(event) => onKey(event, cell.iso)}>
+                onClick={() => onPick(cell.iso)} onKeyDown={(event) => onKey(event, cell.iso)}
+                onDragOver={onDropItem ? onDragOver : undefined} onDrop={onDropItem ? (event) => onDrop(event, cell.iso) : undefined}>
                 <span className={`mcal-num ${numberTone}`} aria-hidden="true">{cell.day}</span>
                 {weekHasHoliday ? <div className="mcal-hol cal-holiday" data-calendar-holiday={dayHolidays ? cell.iso : undefined} aria-hidden="true">{dayHolidays?.map((holiday) => holiday.name).join(', ')}</div> : null}
                 <div className="mcal-items" aria-hidden="true">
